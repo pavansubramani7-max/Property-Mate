@@ -538,12 +538,19 @@ def build_10_section_investigation_report(
         )
         forensic_rows.append(
             {
-                **fd.model_dump(),
-                "mean_quality_0_100": round(sum(q_scores) / len(q_scores), 1) if q_scores else 0.0,
-                "stamps_seals_detected": stamps,
-                "signature_regions_detected": sigs,
-                "duplicate_page_flag": "Yes" if dup_flag else "No",
-                "authenticity_note": tamper_note,
+                "Document": fd.filename,
+                "Detected Category": fd.detected_category,
+                "Language": fd.language,
+                "Pages": fd.page_count,
+                "Reg. Number": fd.registration_number,
+                "Exec / Reg Dates": f"{fd.execution_date} / {fd.registration_date}",
+                "OCR Confidence": f"{fd.mean_ocr_confidence}%",
+                "Vision Quality": f"{round(sum(q_scores) / len(q_scores), 1) if q_scores else 0.0}/100",
+                "Stamps / Seals": stamps,
+                "Signatures": sigs,
+                "Duplicate Page": "Yes" if dup_flag else "No",
+                "SHA-256 Prefix": fd.sha256_hex[:14] + "..." if fd.sha256_hex else "-",
+                "Screening Note": tamper_note,
             }
         )
 
@@ -583,6 +590,116 @@ def build_10_section_investigation_report(
         "Run independent Civil & High Court litigation search on eCourts by seller/prior-owner names & survey numbers.",
         "Commission licensed land surveyor to measure plot dimensions against Village Map, Tippani & FMB sketch.",
     ]
+
+    # Enriched Section 08 Litigation, Disputes, Court Notices & Historical Conflict Analysis
+    sec8_rows: List[Dict[str, Any]] = []
+    seen_lit = set()
+    for lr in base["litigation_rows"]:
+        sig = (lr["Document"], lr["Page"], lr["Clause Type"])
+        if sig not in seen_lit:
+            seen_lit.add(sig)
+            is_active = any(k in lr["Clause Type"].lower() for k in ("litigation", "suit", "injunction", "stay", "acquisition", "notice"))
+            sec8_rows.append(
+                {
+                    "Source Document": lr["Document"],
+                    "Page": lr["Page"],
+                    "Dispute / Risk Category": lr["Clause Type"],
+                    "Severity": "CRITICAL" if is_active else "MODERATE",
+                    "Extracted Reference": lr["Extract"],
+                    "Verification Status": "Action Required — eCourts / Advocate Docket Check" if is_active else "Clause Flagged — Verify Compliance",
+                }
+            )
+    _sec8_page_pat = re.compile(
+        r"(?i)\b(?:pending\s+(?:o\.?s\.?|civil\s+suit|suit|litigation|case)|o\.?s\.?\s*no\.?\s*\d+/\d+|"
+        r"w\.?p\.?\s*no\.?\s*\d+/\d+|status\s+quo|injunction|stay\s+order|lis\s+pendens|demolition\s+notice|"
+        r"encroachment\s+notice|attachment\s+order|caveat\s+petition|partition\s+suit)\b"
+    )
+    for d in docs:
+        for pg in d.pages:
+            txt = pg.raw_text or ""
+            for m in _sec8_page_pat.finditer(txt):
+                ctx = re.sub(r"\s+", " ", txt[max(0, m.start() - 40) : min(len(txt), m.end() + 90)]).strip()
+                if any(neg in ctx.lower() for neg in ("free from all", "no pending", "without any suit")):
+                    continue
+                if any(
+                    r["Source Document"] == d.filename
+                    and r["Page"] == pg.page_number
+                    and m.group(0).lower() in str(r["Extracted Reference"]).lower()
+                    for r in sec8_rows
+                ):
+                    continue
+                sig = (d.filename, pg.page_number, m.group(0).lower())
+                if sig in seen_lit:
+                    continue
+                seen_lit.add(sig)
+                sec8_rows.append(
+                    {
+                        "Source Document": d.filename,
+                        "Page": pg.page_number,
+                        "Dispute / Risk Category": f"Detected Litigation / Notice ({m.group(0)})",
+                        "Severity": "CRITICAL",
+                        "Extracted Reference": ctx[:200],
+                        "Verification Status": "Unresolved Active Dispute Reference — Verify Court Docket",
+                    }
+                )
+    for a in temporal_anomalies:
+        if a["anomaly_type"] in {"inconsistent_parties", "missing_transactions", "impossible_date_sequences", "conflicting_survey_numbers", "missing_mortgage_releases"}:
+            sec8_rows.append(
+                {
+                    "Source Document": ", ".join(a.get("source_documents", [])) or "Cross-Document",
+                    "Page": "-",
+                    "Dispute / Risk Category": f"Historical Conflict ({a['anomaly_type'].replace('_', ' ').title()})",
+                    "Severity": a.get("severity", "HIGH"),
+                    "Extracted Reference": a.get("summary", ""),
+                    "Verification Status": "Historical Discrepancy Requiring Advocate Resolution",
+                }
+            )
+    has_active_disputes = any(r["Severity"] == "CRITICAL" for r in sec8_rows)
+    sec8_court_matrix = [
+        {
+            "Source Document": "Civil Court Registry (eCourts)",
+            "Page": "-",
+            "Dispute / Risk Category": "Original Suits (O.S.), Partition Suits & Injunctions",
+            "Severity": "CRITICAL" if has_active_disputes else "MANDATORY CHECK",
+            "Extracted Reference": "Search by Seller, Prior Owners (30 yrs) & Survey No.",
+            "Verification Status": "Dispute Found in Docs — Immediate Docket Check" if has_active_disputes else "Not Searched Online — Mandatory Advocate Search",
+        },
+        {
+            "Source Document": "High Court CIS / Appeals Index",
+            "Page": "-",
+            "Dispute / Risk Category": "Writ Petitions (W.P.) / Regular Appeals / Stay Orders",
+            "Severity": "MANDATORY CHECK",
+            "Extracted Reference": "Search High Court portal against Survey/Village & Parties.",
+            "Verification Status": "Not Searched Online — Mandatory Advocate Search",
+        },
+        {
+            "Source Document": "Revenue / PTCL / Acquisition Index",
+            "Page": "-",
+            "Dispute / Risk Category": "Tahsildar / Assistant Commissioner / KIADB / BDA Acquisition",
+            "Severity": "MANDATORY CHECK",
+            "Extracted Reference": "Verify Section 4(1)/6(1) notifications & KLR dispute registers.",
+            "Verification Status": "Uploaded Text Only — Official Revenue Search Required",
+        },
+        {
+            "Source Document": "Sub-Registrar Book-II & DRT Index",
+            "Page": "-",
+            "Dispute / Risk Category": "Court Attachment Orders & Bank Recovery Proceedings",
+            "Severity": "MANDATORY CHECK",
+            "Extracted Reference": "Verify Form 15 EC & DRT recovery certificates against Seller.",
+            "Verification Status": "Uploaded Text Only — Certified SRO Search Required",
+        },
+    ]
+    sec8_table_rows = sec8_rows + sec8_court_matrix
+    sec8_warnings = list(
+        dict.fromkeys(
+            [f"{ov['reason']} ({ov['source']})" for ov in suitability["critical_overrides"] if ov["code"] == "ACTIVE_LITIGATION_NOTICE"]
+            + [
+                f"[{r['Dispute / Risk Category']}] {r['Extracted Reference']} ({r['Source Document']} p.{r['Page']})"
+                for r in sec8_rows
+                if r["Severity"] == "CRITICAL"
+            ]
+        )
+    )
 
     # STRICT CANONICAL 10 SECTIONS (Part 2 — Do not create additional numbered report sections)
     sections_10: List[DossierSectionContent] = [
@@ -736,15 +853,18 @@ def build_10_section_investigation_report(
             code="SEC-08",
             title="SECTION 08 — LITIGATION, DISPUTES AND HISTORICAL RISK",
             summary=(
-                f"Extracted {len(base['litigation_rows'])} dispute/litigation/restriction clause reference(s) from uploaded text. "
+                f"Identified {len(sec8_rows)} litigation, dispute, court-notice, restrictive-covenant, or historical conflict item(s) across uploaded evidence, "
+                f"paired with {len(sec8_court_matrix)} mandatory official court & tribunal verification tracks. "
                 "**Important:** Absence of litigation references in uploaded documents does NOT indicate that no litigation exists; "
-                "independent Civil Court, High Court, and Revenue Tribunal searches are mandatory."
+                "independent Civil Court (eCourts), High Court, Revenue Tribunal, and DRT searches remain mandatory."
             ),
             key_points=[
-                "Independent eCourts Civil & High Court search required across all prior owners and survey numbers.",
+                f"Active Dispute / Litigation Notices Detected: {sum(1 for r in sec8_rows if r['Severity'] == 'CRITICAL')}",
+                f"Historical Title / Transaction Conflicts Surfaced: {sum(1 for r in sec8_rows if 'Historical Conflict' in r['Dispute / Risk Category'])}",
+                "Independent eCourts Civil & High Court search required across all sellers, predecessor owners (30 yrs), and survey numbers.",
             ],
-            table_rows=base["litigation_rows"],
-            warnings=[f"{ov['reason']} ({ov['source']})" for ov in suitability["critical_overrides"] if ov["code"] == "ACTIVE_LITIGATION_NOTICE"],
+            table_rows=sec8_table_rows,
+            warnings=sec8_warnings,
         ),
         DossierSectionContent(
             section_number=9,

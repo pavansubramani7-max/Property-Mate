@@ -245,6 +245,49 @@ def compute_property_suitability(
         "Verify original tax-paid & utility no-dues receipts up to registration date.",
     ]
 
+    # Build complete, plain-English buyer & advocate explanation of the decision
+    if critical_overrides:
+        override_titles = "; ".join(f"{i + 1}) {ov['reason']}" for i, ov in enumerate(critical_overrides[:4]))
+        missing_note = (
+            f" Additionally, {len(missing_records)} core record(s) remain missing ({', '.join(missing_records[:4])}), "
+            f"keeping verified evidence coverage at {evidence_coverage_pct}%."
+            if missing_records
+            else f" Verified evidence coverage across core categories stands at {evidence_coverage_pct}%."
+        )
+        explanation_text = (
+            f"Why this verdict was issued: Based on the 7 weighted due-diligence domains, the uploaded records earned "
+            f"{total_score}/100 ({len(deductions)} deduction(s) applied across domain checks). "
+            f"Because {len(critical_overrides)} unresolved critical risk blocker(s) were detected — {override_titles} — "
+            f"the platform's safety rule caps the final score at {round(effective_score, 1)}/100 and sets the recommendation to "
+            f"'{recommendation}'. Do not pay a non-refundable advance or execute registration until every blocker above is cleared by a qualified advocate."
+            f"{missing_note}"
+        )
+    elif recommendation == "INSUFFICIENT EVIDENCE":
+        explanation_text = (
+            f"Why this verdict was issued: Insufficient documentary evidence was supplied (only {len(docs)} document(s), "
+            f"covering {evidence_coverage_pct}% of the core residential verification bundle; missing: {', '.join(missing_records[:4]) or 'Prior deeds / EC / Khata'}). "
+            f"Raw score across reviewed items was {total_score}/100, capped at {round(effective_score, 1)}/100 ('{recommendation}') "
+            f"so missing documents are never mistaken for clean legal title."
+        )
+    elif recommendation == "PROCEED WITH CAUTION":
+        ded_note = (
+            f"{len(deductions)} deduction(s) lowered the domain sum from 100 to {total_score}/100"
+            if deductions
+            else f"no critical anomalies surfaced across supplied pages (score {total_score}/100)"
+        )
+        explanation_text = (
+            f"Why this verdict was issued: Across the 7 weighted domains, {ded_note}. "
+            f"Evidence coverage is {evidence_coverage_pct}% with {len(missing_records)} pending record(s)/checklist item(s)"
+            + (f" ({', '.join(missing_records[:4])})" if missing_records else "")
+            + ". Resolve the noted conditions and complete independent SRO, Revenue (Bhoomi/e-Swathu), and eCourts checks before closing."
+        )
+    else:
+        explanation_text = (
+            f"Why this verdict was issued: All 7 due-diligence domains scored cleanly ({total_score}/100) with "
+            f"{evidence_coverage_pct}% core documentary evidence coverage and zero critical anomalies detected. "
+            f"Proceed subject only to standard Sub-Registrar EC closing update, original deed inspection, and licensed physical survey confirmation."
+        )
+
     return {
         "suitability_score": round(effective_score, 1),
         "raw_weighted_score": total_score,
@@ -276,14 +319,7 @@ def compute_property_suitability(
         "unverified_finding_count": unverified_findings,
         "critical_alerts_count": len(critical_overrides),
         "missing_document_count": len(missing_records),
-        "score_calculation_explanation": (
-            f"Weighted sum across 7 domains = {total_score}/100; "
-            + (
-                f"Critical risk override(s) applied ({len(critical_overrides)}) capping decision to '{recommendation}'."
-                if critical_overrides
-                else f"Effective score {round(effective_score, 1)}/100 yields '{recommendation}' (evidence coverage {evidence_coverage_pct}%)."
-            )
-        ),
+        "score_calculation_explanation": explanation_text,
         "conditions_before_token": conditions_token,
         "conditions_before_registration": conditions_reg,
     }

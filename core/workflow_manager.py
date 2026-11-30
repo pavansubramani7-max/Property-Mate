@@ -92,7 +92,7 @@ def analyze_single_document(
         survey_numbers=survey_numbers,
         low_conf_threshold=conf_thresh,
     )
-    consistency_findings = check_internal_consistency(entities)
+    consistency_findings = check_internal_consistency(entities, pages=pages)
     missing_fields, missing_findings = validate_mandatory_fields(
         effective_category, entities, survey_numbers
     )

@@ -368,24 +368,24 @@ export default function WorkspacePage() {
   if (!user) return null;
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+    <div className="min-h-screen bg-slate-50 text-black flex flex-col">
       {/* Unified Institutional Product Navigation (6 Canonical Items + Sign Out) */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white no-print">
+      <header className="sticky top-0 z-30 border-b-2 border-slate-300 bg-white no-print">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-700/40 bg-amber-50 text-amber-800 font-bold serif-heading">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border-2 border-amber-700 bg-amber-50 text-amber-900 font-bold serif-heading">
               P
             </div>
             <div>
-              <div className="text-sm font-bold text-slate-900 serif-heading">PROPERTY-MATE ENTERPRISE</div>
-              <div className="text-[10px] uppercase tracking-widest text-slate-500">
+              <div className="text-sm font-bold text-black serif-heading">PROPERTY-MATE ENTERPRISE</div>
+              <div className="text-[11px] font-bold uppercase tracking-widest text-slate-800">
                 {user.full_name} · {user.role_label}
               </div>
             </div>
           </div>
 
-          <nav className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
-            <Link href="/" className="rounded-lg px-3 py-1.5 text-slate-600 hover:bg-slate-100">
+          <nav className="flex flex-wrap items-center gap-1.5 text-xs font-bold">
+            <Link href="/" className="rounded-lg px-3 py-1.5 text-black hover:bg-slate-100">
               Home
             </Link>
             {(
@@ -402,8 +402,8 @@ export default function WorkspacePage() {
                 onClick={() => setActiveView(nav.id)}
                 className={`rounded-lg px-3 py-1.5 transition ${
                   activeView === nav.id
-                    ? "bg-amber-50 border border-amber-700/40 text-amber-900 font-bold"
-                    : "text-slate-700 hover:bg-slate-100"
+                    ? "bg-amber-50 border-2 border-amber-700 text-black font-bold"
+                    : "text-black hover:bg-slate-100"
                 }`}
               >
                 {nav.label}
@@ -609,34 +609,34 @@ export default function WorkspacePage() {
             {investigations.length === 0 ? (
               <p className="text-xs text-slate-500 py-8 text-center">No investigations stored for your account yet.</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-left text-xs">
-                  <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
+              <div className="sheet-scroll-box">
+                <table className="min-w-full text-left text-sm">
+                  <thead>
                     <tr>
-                      <th className="px-3 py-2 font-semibold">Investigation ID</th>
-                      <th className="px-3 py-2 font-semibold">Documents</th>
-                      <th className="px-3 py-2 font-semibold">Property Classification</th>
-                      <th className="px-3 py-2 font-semibold">Recommendation / Outcome</th>
-                      <th className="px-3 py-2 font-semibold">Actions</th>
+                      <th className="px-3.5 py-2.5">Investigation ID</th>
+                      <th className="px-3.5 py-2.5">Documents</th>
+                      <th className="px-3.5 py-2.5">Property Classification</th>
+                      <th className="px-3.5 py-2.5">Recommendation / Outcome</th>
+                      <th className="px-3.5 py-2.5">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody>
                     {investigations.map((inv) => (
-                      <tr key={inv.investigation_id} className="hover:bg-slate-50">
-                        <td className="px-3 py-2.5 font-mono font-bold text-amber-800">{inv.investigation_id}</td>
-                        <td className="px-3 py-2.5 font-medium text-slate-900">{inv.title}</td>
-                        <td className="px-3 py-2.5 text-slate-700">{inv.property_classification}</td>
-                        <td className="px-3 py-2.5 text-slate-700">
+                      <tr key={inv.investigation_id} className="hover:bg-amber-50/40">
+                        <td className="px-3.5 py-2.5 font-mono font-bold text-amber-900">{inv.investigation_id}</td>
+                        <td className="px-3.5 py-2.5 font-bold text-black">{inv.title}</td>
+                        <td className="px-3.5 py-2.5 font-semibold text-black">{inv.property_classification}</td>
+                        <td className="px-3.5 py-2.5 font-semibold text-black">
                           {String(inv.summary?.recommendation || inv.outcome)}
                         </td>
-                        <td className="px-3 py-2.5 flex items-center gap-2">
+                        <td className="px-3.5 py-2.5 flex items-center gap-2">
                           <button
                             onClick={async () => {
                               const full = await getInvestigation(inv.investigation_id);
                               setActiveInv(full);
                               setActiveView("reports");
                             }}
-                            className="rounded bg-amber-50 border border-amber-700/30 px-2.5 py-1 font-semibold text-amber-900"
+                            className="rounded border-2 border-amber-700 bg-amber-50 px-3 py-1 font-bold text-black hover:bg-amber-100"
                           >
                             Open Report
                           </button>
@@ -646,7 +646,7 @@ export default function WorkspacePage() {
                               if (activeInv?.investigation_id === inv.investigation_id) setActiveInv(null);
                               setInvestigations(await listInvestigations());
                             }}
-                            className="rounded p-1 text-slate-500 hover:text-red-700"
+                            className="rounded p-1 text-slate-700 hover:text-red-700"
                             aria-label="Delete investigation"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -940,33 +940,33 @@ export default function WorkspacePage() {
               <div className="flex items-center gap-2 text-amber-800 text-xs font-bold uppercase tracking-widest">
                 <Database className="h-4 w-4" /> Versioned Model Registry (Honest Dependency &amp; Metric Audit)
               </div>
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-left text-xs">
-                  <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
+              <div className="sheet-scroll-box">
+                <table className="min-w-full text-left text-sm">
+                  <thead>
                     <tr>
-                      <th className="px-3 py-2 font-semibold">Model Name</th>
-                      <th className="px-3 py-2 font-semibold">Version</th>
-                      <th className="px-3 py-2 font-semibold">Val Accuracy / Macro F1</th>
-                      <th className="px-3 py-2 font-semibold">Runtime Status</th>
-                      <th className="px-3 py-2 font-semibold">Notes</th>
+                      <th className="px-3.5 py-2.5">Model Name</th>
+                      <th className="px-3.5 py-2.5">Version</th>
+                      <th className="px-3.5 py-2.5">Val Accuracy / Macro F1</th>
+                      <th className="px-3.5 py-2.5">Runtime Status</th>
+                      <th className="px-3.5 py-2.5">Notes</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody>
                     {models.map((m) => (
                       <tr key={m.model_id}>
-                        <td className="px-3 py-2 font-semibold text-slate-900">{m.model_name}</td>
-                        <td className="px-3 py-2 font-mono">{m.model_version}</td>
-                        <td className="px-3 py-2">
+                        <td className="px-3.5 py-2.5 font-bold text-black">{m.model_name}</td>
+                        <td className="px-3.5 py-2.5 font-mono font-bold text-black">{m.model_version}</td>
+                        <td className="px-3.5 py-2.5 font-bold text-black">
                           {m.validation_accuracy !== null
                             ? `${(m.validation_accuracy * 100).toFixed(2)}% / F1 ${m.macro_f1 ?? "-"}`
                             : "Not installed (unbenchmarked)"}
                         </td>
-                        <td className="px-3 py-2 font-bold">
-                          <span className={m.dependencies_satisfied ? "text-emerald-700" : "text-amber-700"}>
+                        <td className="px-3.5 py-2.5 font-bold">
+                          <span className={m.dependencies_satisfied ? "text-emerald-900" : "text-amber-900"}>
                             {m.runtime_status}
                           </span>
                         </td>
-                        <td className="px-3 py-2 text-slate-600">{m.notes}</td>
+                        <td className="px-3.5 py-2.5 font-semibold text-black">{m.notes}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -974,28 +974,28 @@ export default function WorkspacePage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3">
-              <div className="text-xs font-bold uppercase tracking-widest text-amber-800">
+            <div className="rounded-2xl border-2 border-slate-300 bg-white p-6 space-y-3">
+              <div className="text-xs font-bold uppercase tracking-widest text-amber-900">
                 Official Government Portal Integration Availability (Honest Disclosure)
               </div>
-              <div className="overflow-x-auto">
-                <table className="min-w-full text-left text-xs">
-                  <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
+              <div className="sheet-scroll-box">
+                <table className="min-w-full text-left text-sm">
+                  <thead>
                     <tr>
-                      <th className="px-3 py-2 font-semibold">Portal</th>
-                      <th className="px-3 py-2 font-semibold">Access Mode</th>
-                      <th className="px-3 py-2 font-semibold">Status</th>
-                      <th className="px-3 py-2 font-semibold">Official URL</th>
+                      <th className="px-3.5 py-2.5">Portal</th>
+                      <th className="px-3.5 py-2.5">Access Mode</th>
+                      <th className="px-3.5 py-2.5">Status</th>
+                      <th className="px-3.5 py-2.5">Official URL</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody>
                     {portals.map((p) => (
                       <tr key={p.portal_id}>
-                        <td className="px-3 py-2 font-semibold text-slate-900">{p.portal_name}</td>
-                        <td className="px-3 py-2">{p.access_mode}</td>
-                        <td className="px-3 py-2 font-medium text-amber-800">{p.verification_status}</td>
-                        <td className="px-3 py-2">
-                          <a href={p.official_source_url} target="_blank" rel="noreferrer" className="text-amber-800 hover:underline">
+                        <td className="px-3.5 py-2.5 font-bold text-black">{p.portal_name}</td>
+                        <td className="px-3.5 py-2.5 font-semibold text-black">{p.access_mode}</td>
+                        <td className="px-3.5 py-2.5 font-bold text-amber-900">{p.verification_status}</td>
+                        <td className="px-3.5 py-2.5">
+                          <a href={p.official_source_url} target="_blank" rel="noreferrer" className="font-bold text-amber-900 underline">
                             {p.official_source_url}
                           </a>
                         </td>

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html as _html
 import pandas as pd
 import streamlit as st
 
@@ -32,7 +33,7 @@ session_res = st.session_state.get("pm_verification_session")
 if session_res is None or not session_res.documents:
     st.title("Complete Reports", icon=":material/picture_as_pdf:")
     st.info(
-        "Upload property files from **Upload & Investigate** to automatically generate the 27-section Property Intelligence Dossier.",
+        "Upload property files from **Upload & Investigate** to automatically generate the 10-Section Property Intelligence Report.",
         title="No active investigation",
         icon=":material/info:",
     )
@@ -45,6 +46,39 @@ if session_res.owner_username != user.username:
     st.stop()
 
 st.title("Complete Reports", icon=":material/picture_as_pdf:")
+
+
+def _fmt_hdr(col: str) -> str:
+    return col.replace("_", " ").title() if "_" in col else col
+
+
+def _render_scrollable_sheet(rows: list[dict], title: str = "") -> None:
+    """Render a crisp, horizontally and vertically scrollable black Times New Roman sheet."""
+    if not rows:
+        return
+    cols = list(rows[0].keys())
+    th = "".join(f"<th>{_html.escape(_fmt_hdr(str(c)))}</th>" for c in cols)
+    trs = []
+    for r in rows[:80]:
+        tds = []
+        for c in cols:
+            val = _html.escape(str(r.get(c, "-") if r.get(c) is not None else "-"))
+            if str(r.get(c, "")) == "CRITICAL":
+                val = f"<span style='display:inline-block;background:#FEE2E2;border:1px solid #991B1B;color:#7F1D1D;padding:2px 7px;border-radius:4px;font-weight:700;'>{val}</span>"
+            elif str(r.get(c, "")) in {"HIGH", "MODERATE"}:
+                val = f"<span style='display:inline-block;background:#FEF3C7;border:1px solid #B45309;color:#000000;padding:2px 7px;border-radius:4px;font-weight:700;'>{val}</span>"
+            tds.append(f"<td>{val}</td>")
+        trs.append("<tr>" + "".join(tds) + "</tr>")
+    cap = (
+        f"<div style='font-family:\"Times New Roman\",serif;font-size:0.9rem;font-weight:700;color:#000000;margin-bottom:4px;'>"
+        f"{_html.escape(title)} ({len(rows)} rows · Scroll horizontally &amp; vertically)</div>"
+        if title
+        else ""
+    )
+    st.html(
+        f"{cap}<div class='pm-sheet-scroll'><table><thead><tr>{th}</tr></thead>"
+        f"<tbody>{''.join(trs)}</tbody></table></div>"
+    )
 
 user_overrides = {
     k: v
@@ -211,7 +245,7 @@ with tab_dossier:
                     if do_tr_sec
                     else t_rows
                 )
-                st.dataframe(pd.DataFrame(disp_rows), hide_index=True, width="stretch", alt=sec["title"])
+                _render_scrollable_sheet(disp_rows, sec["title"])
     if not rendered_any:
         st.info(f"No sections matched search query `{dossier_query}`.")
 
@@ -228,17 +262,15 @@ with tab_geo:
         st.map(pd.DataFrame([{"lat": float(coords_ui["lat"]), "lon": float(coords_ui["lon"])}]))
     if geo["geospatial_findings"]:
         st.markdown("**Geographical Proximity Screening Findings**")
-        st.dataframe(pd.DataFrame(geo["geospatial_findings"]), hide_index=True, width="stretch", alt="Geospatial findings")
+        _render_scrollable_sheet(geo["geospatial_findings"], "Geospatial Proximity Register")
     st.markdown("**7-Pillar Suitability Score Breakdown & Deduction Ledger**")
-    pillar_df = pd.DataFrame(
-        [
-            {"Pillar": k, "Awarded Score": v, "Max Weight": suit["weights"][k]}
-            for k, v in suit["pillar_scores"].items()
-        ]
-    )
-    st.dataframe(pillar_df, hide_index=True, width="stretch", alt="Suitability pillar breakdown")
+    pillar_rows_ui = [
+        {"Pillar": k, "Awarded Score": v, "Max Weight": suit["weights"][k]}
+        for k, v in suit["pillar_scores"].items()
+    ]
+    _render_scrollable_sheet(pillar_rows_ui, "Suitability Pillar Weights & Scores")
     if suit["deduction_ledger"]:
-        st.dataframe(pd.DataFrame(suit["deduction_ledger"]), hide_index=True, width="stretch", alt="Score deduction ledger")
+        _render_scrollable_sheet(suit["deduction_ledger"], "Score Deduction Ledger")
 
 with tab_evidence:
     ev_left, ev_right = st.columns([1.2, 1.0], gap="large")

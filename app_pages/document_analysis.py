@@ -456,23 +456,48 @@ with intel_col:
                     st.markdown(f"- **{_tl(term['term'])}:** {pick_localized_text(preferred_lang, term['en'], term.get('kn'), term.get('hi'), term.get('ta'), term.get('te'), term.get('ml'))}")
 
     with tab_errors:
-        st.subheader(_tl("Discrepancies & Review Flags"))
+        st.subheader(_tl("Full-Document Error & Risk Audit"))
         if not doc.findings:
-            st.success(_tl("Zero discrepancy flags detected on this document."), icon=":material/check_circle:")
-        for finding in doc.findings:
-            with st.container(border=True):
-                st.markdown(f"{status_badge_markdown(finding.severity)} **{_tl(finding.field_name)}** ({_tl('Page')} {finding.page_number})")
-                st.markdown(f"{_tl('Extracted')}: `{finding.extracted_text}`" + (f" · {_tl('Reference')}: `{finding.reference_text}`" if finding.reference_text else ""))
-                st.caption(_tl(finding.explanation))
-                b1, b2 = st.columns(2)
-                if b1.button(_tl("Accept suggestion"), key=f"acc_{finding.finding_id}", width="stretch"):
-                    finding.resolution = "accepted"
-                    refresh_session_after_corrections(session_res)
-                    st.rerun()
-                if b2.button(_tl("Dismiss / Ignore"), key=f"rej_{finding.finding_id}", width="stretch"):
-                    finding.resolution = "rejected"
-                    refresh_session_after_corrections(session_res)
-                    st.rerun()
+            st.success(_tl("Zero discrepancy, risk, or missing-field flags detected across the entire document."), icon=":material/check_circle:")
+        else:
+            err_cnt = sum(1 for f in doc.findings if f.severity == StatusIndicator.POTENTIAL_ERROR)
+            rev_cnt = sum(1 for f in doc.findings if f.finding_type not in {"missing_field"} and f.severity != StatusIndicator.POTENTIAL_ERROR)
+            miss_cnt = sum(1 for f in doc.findings if f.finding_type == "missing_field")
+            s_c1, s_c2, s_c3 = st.columns(3)
+            s_c1.metric(_tl("Critical / Potential Errors"), str(err_cnt), border=True)
+            s_c2.metric(_tl("Review / Risk Warnings"), str(rev_cnt), border=True)
+            s_c3.metric(_tl("Missing Mandatory Fields"), str(miss_cnt), border=True)
+
+            ordered_findings = sorted(
+                doc.findings,
+                key=lambda x: (
+                    0 if x.severity == StatusIndicator.POTENTIAL_ERROR else (1 if x.finding_type != "missing_field" else 2),
+                    x.page_number,
+                ),
+            )
+            for finding in ordered_findings:
+                with st.container(border=True):
+                    st.markdown(
+                        f"{status_badge_markdown(finding.severity)} **{_tl(finding.field_name)}** "
+                        f"· `{finding.discrepancy_classification or finding.finding_type}` · **{_tl('Page')} {finding.page_number}**"
+                    )
+                    st.markdown(
+                        f"**{_tl('Extracted')}:** `{finding.extracted_text}`"
+                        + (f" · **{_tl('Reference')}:** `{finding.reference_text}`" if finding.reference_text else "")
+                    )
+                    st.markdown(_tl(finding.explanation))
+                    b1, b2, b3 = st.columns(3)
+                    if b1.button(f"{_tl('Show Page')} {finding.page_number}", key=f"jmp_{finding.finding_id}", width="stretch"):
+                        st.session_state.pm_active_page_num = finding.page_number
+                        st.rerun()
+                    if b2.button(_tl("Accept / Confirm"), key=f"acc_{finding.finding_id}", width="stretch"):
+                        finding.resolution = "accepted"
+                        refresh_session_after_corrections(session_res)
+                        st.rerun()
+                    if b3.button(_tl("Dismiss"), key=f"rej_{finding.finding_id}", width="stretch"):
+                        finding.resolution = "rejected"
+                        refresh_session_after_corrections(session_res)
+                        st.rerun()
 
     with tab_translate:
         st.subheader(_tl("Full Translated Document Text"))
@@ -516,5 +541,5 @@ with intel_col:
             max_visible_messages=5,
         )
 
-    if st.button(_tl("Open Complete 27-Section Intelligence Report"), type="primary", icon=":material/picture_as_pdf:", width="stretch", key="analysis_to_report_btn"):
+    if st.button(_tl("Open Complete 10-Section Intelligence Report"), type="primary", icon=":material/picture_as_pdf:", width="stretch", key="analysis_to_report_btn"):
         st.switch_page("app_pages/analysis_report.py")

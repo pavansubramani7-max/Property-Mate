@@ -1,17 +1,17 @@
 /* Property-Mate Enterprise — readable workspace, calm surfaces, and clear evidence colors */
 
 :root {
-  --pm-bg-page: #F7F9FC;
+  --pm-bg-page: #FFFFFF;
   --pm-bg-surface: #FFFFFF;
-  --pm-bg-subtle: #F1F5F9;
+  --pm-bg-subtle: #F8FAFC;
   --pm-teal: #0F766E;
   --pm-teal-dark: #115E59;
   --pm-gold: #9E7316;
   --pm-gold-bright: #B8860B;
-  --pm-border: #D7E1EA;
-  --pm-border-gold: rgba(158, 115, 22, 0.30);
-  --pm-ink: #172B3A;
-  --pm-ink-muted: #526575;
+  --pm-border: #94A3B8;
+  --pm-border-gold: rgba(158, 115, 22, 0.35);
+  --pm-ink: #000000;
+  --pm-ink-muted: #1E293B;
   --pm-font: "Times New Roman", Times, serif;
 }
 
@@ -65,7 +65,7 @@ html, body, .stApp {
 h1 {
   font-size: clamp(1.9rem, 2.3vw, 2.45rem) !important;
   font-weight: 700 !important;
-  color: #142D3D !important;
+  color: #000000 !important;
   line-height: 1.18 !important;
   margin-bottom: 0.45rem !important;
 }
@@ -73,28 +73,75 @@ h1 {
 h2 {
   font-size: clamp(1.45rem, 1.75vw, 1.75rem) !important;
   font-weight: 700 !important;
-  color: #1E3445 !important;
+  color: #000000 !important;
 }
 
 h3 {
   font-size: 1.25rem !important;
   font-weight: 700 !important;
-  color: #2B4253 !important;
+  color: #000000 !important;
 }
 
 .stMarkdown p, .stMarkdown li, label p, td, th {
-  color: var(--pm-ink);
+  color: #000000 !important;
+  font-weight: 600 !important;
   line-height: 1.55;
 }
 
 .stMarkdown p, .stMarkdown li {
-  font-size: 1rem;
+  font-size: 1.02rem;
 }
 
 .stCaption, [data-testid="stCaptionContainer"] p {
-  color: var(--pm-ink-muted) !important;
-  font-size: 0.9rem !important;
+  color: #0F172A !important;
+  font-weight: 600 !important;
+  font-size: 0.94rem !important;
   line-height: 1.45 !important;
+}
+
+/* Crisp Scrollable Excel Sheet Containers */
+.pm-sheet-scroll {
+  max-height: 430px;
+  overflow: auto;
+  border: 1.5px solid #64748B;
+  border-radius: 10px;
+  background: #FFFFFF;
+  margin: 0.4rem 0 0.9rem 0;
+}
+.pm-sheet-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: "Times New Roman", Times, serif !important;
+  font-size: 0.95rem !important;
+  color: #000000 !important;
+}
+.pm-sheet-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: #E2E8F0 !important;
+  color: #000000 !important;
+  font-weight: 700 !important;
+  border-bottom: 2px solid #475569 !important;
+  border-right: 1px solid #CBD5E1 !important;
+  padding: 9px 12px !important;
+  text-align: left !important;
+  min-width: 145px;
+  white-space: nowrap;
+}
+.pm-sheet-scroll tbody td {
+  color: #000000 !important;
+  font-weight: 600 !important;
+  border-bottom: 1px solid #CBD5E1 !important;
+  border-right: 1px solid #E2E8F0 !important;
+  padding: 8px 12px !important;
+  vertical-align: top !important;
+  min-width: 145px;
+  max-width: 380px;
+  word-break: break-word;
+}
+.pm-sheet-scroll tbody tr:nth-child(even) {
+  background: #F8FAFC;
 }
 
 /* Clean Crisp White Surface Cards with Soft Hairline Borders */

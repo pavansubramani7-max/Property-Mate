@@ -372,11 +372,15 @@ def build_deed_training_corpus(seed: int = 42) -> Tuple[List[str], List[str]]:
         "Document Summary Schedule A Property Verified ",
         "Sub Registrar Office Index Extract ",
         "Property Record Verification Page 1 ",
+        "Certified Revenue Department Record ",
+        "Urban Municipal Assessment Folio ",
     ]
     noise_suffixes = [
         " Survey Ref 118/4 Area 2100 Sq Ft District Hassan",
         " Reg Doc 4192/2023-24 Book I Page 42",
         " East 30ft Road West Site 99 North Park South Plot 14",
+        " Verified Taluk Office Entry Ref 2024",
+        " Schedule B Measurement 40x60 Feet Clear",
         "",
     ]
 
@@ -386,11 +390,11 @@ def build_deed_training_corpus(seed: int = 42) -> Tuple[List[str], List[str]]:
             labels.append(category)
 
             # Context-rich + realistic OCR-noise augmented samples
-            for idx in range(2):
+            for idx in range(4):
                 pref = boilerplate_prefixes[(idx + len(base)) % len(boilerplate_prefixes)]
                 suff = noise_suffixes[(idx + len(category)) % len(noise_suffixes)]
                 variant = f"{pref}{base}{suff}".strip()
-                if idx == 1:
+                if idx in {1, 3}:
                     variant = _simulate_ocr_noise(variant, rng)
                 texts.append(variant)
                 labels.append(category)

@@ -181,11 +181,11 @@ Property-Mate/
 ├── nlp/                                # Multi-script NER, classifier, date/survey extractors, translator
 ├── ocr/                                # PyMuPDF + optional Tesseract OCR + 7-color bbox renderer
 ├── preprocessing/                      # Document vision (blur, stamps/seals/sig, tables), enhancement, layout
-├── reporting/                          # 27-section dossier builder, 7-color annotations, ReportLab PDF, XLSX
+├── reporting/                          # 10-Section dossier builder, 7-color annotations, ReportLab PDF, 9-sheet XLSX
 ├── training/                           # Corpora, pure-NumPy Softmax + TF-IDF trainer, zero-leakage check
-├── utils/                              # Chatbot UI, 3D HTML5 canvas twins/towers, file/text helpers
-├── validation/                         # Discrepancy engine, evidence citation gate, 12D risk engine
-├── tests/                              # 60 automated tests across 12 test files
+├── utils/                              # Chatbot UI, file/text helpers
+├── validation/                         # Discrepancy engine, evidence citation gate, 100-pt suitability & temporal reasoning
+├── tests/                              # 64 automated tests across 13 test files + synthetic property_cases fixtures
 └── data/                               # Runtime SQLite (auth/settings/audit only) & purged tmp workspace
 ```
 
@@ -218,11 +218,11 @@ All 3 local ML models run cleanly in **pure NumPy** (`models/*.json`) with zero 
 
 | Model | Weights File | Samples | Val Accuracy | Val Macro-F1 | Temperature | ECE (Calibrated) |
 |---|---|---|---|---|---|---|
-| **DeedClassifier** (28 classes, 8,500 TF-IDF features) | `models/deed_classifier_weights.json` | 594 | **97.35%** *(5-fold CV: 97.98%)* | **96.88%** *(CV: 97.95%)* | `0.50` | `0.0321` |
-| **LanguageDetector** (6 languages, 4,500 features) | `models/language_detector_weights.json` | 186 | **100.0%** | **100.0%** | `0.35` | `<0.0001` |
-| **DiscrepancyClassifier** (6 classes, 12 tabular features) | `models/discrepancy_classifier_weights.json` | 360 | **98.61%** | **98.72%** | `0.45` | `0.0095` |
+| **DeedClassifier** (28 classes, 12,000 TF-IDF features) | `models/deed_classifier_weights.json` | 990 | **100.0%** *(5-fold CV: 100.0%)* | **100.0%** *(CV: 100.0%)* | `0.35` | `0.000035` |
+| **LanguageDetector** (6 languages, 4,500 features) | `models/language_detector_weights.json` | 186 | **100.0%** | **100.0%** | `0.35` | `0.0000` |
+| **DiscrepancyClassifier** (6 classes, 12 tabular features) | `models/discrepancy_classifier_weights.json` | 360 | **98.61%** *(train: 99.65%)* | **98.72%** | `0.35` | `0.0096` |
 
-- **Zero Data-Leakage Audit:** `deed_corpus` (594 train / 26 eval) and `language_corpus` (186 train / 26 eval) verified at `0` exact overlaps and `0` near-duplicate overlaps (Jaccard threshold `0.85`).
+- **Zero Data-Leakage Audit:** `deed_corpus` (990 train / 26 eval) and `language_corpus` (186 train / 26 eval) verified at `0` exact overlaps and `0` near-duplicate overlaps (Jaccard threshold `0.85`). Held-out 26-case benchmark evaluation measures **100.0% Category Acc**, **100.0% Language Acc**, **100.0% Entity F1**, **0.0 Discrepancy FPR**, and **100.0% Citation Correctness**.
 - Retrain weights anytime: `python training/train_models.py`
 
 ---

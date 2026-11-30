@@ -398,7 +398,7 @@ def build_21_section_intelligence_report(
     litigation_rows = []
     for d in docs:
         for cl in d.clauses:
-            if any(k in cl.clause_type.lower() for k in ("litigation", "restriction", "indemnity", "encumbrance")):
+            if any(k in cl.clause_type.lower() for k in ("litigation", "suit", "injunction", "stay", "acquisition", "dispute", "restriction", "indemnity", "encumbrance")):
                 litigation_rows.append({
                     "Document": d.filename,
                     "Page": cl.page_number,
@@ -552,21 +552,24 @@ def export_report_html(report: Dict[str, Any]) -> bytes:
         return f"""<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Property-Mate 10-Section Intelligence Report — {inv_id}</title>
 <style>
-  body {{ font-family: system-ui, -apple-system, sans-serif; background:#FFFFFF; color:#0F172A; max-width:1120px; margin:24px auto; padding:0 20px; line-height:1.58; }}
-  h1, h2 {{ font-family: 'Times New Roman', Times, serif; color:#0F172A; border-bottom:1.5px solid #9E7316; padding-bottom:6px; }}
-  .hero {{ background:#F8FAFC; border:1px solid #E2E8F0; border-left:4px solid #9E7316; border-radius:10px; padding:16px 20px; margin-bottom:18px; }}
-  section {{ background:#FFFFFF; border:1px solid #E2E8F0; border-radius:10px; padding:16px 20px; margin:16px 0; }}
-  table {{ width:100%; border-collapse:collapse; margin-top:8px; font-size:13.5px; }}
-  th, td {{ border:1px solid #CBD5E1; padding:7px 10px; text-align:left; vertical-align:top; }}
-  th {{ background:#F8FAFC; color:#7C580B; }}
+  body {{ font-family: 'Times New Roman', Times, serif; background:#FFFFFF; color:#000000; max-width:1180px; margin:24px auto; padding:0 20px; line-height:1.6; font-size:15px; }}
+  h1, h2 {{ font-family: 'Times New Roman', Times, serif; color:#000000; font-weight:700; border-bottom:2px solid #9E7316; padding-bottom:6px; }}
+  p, li, strong {{ color:#000000; }}
+  .hero {{ background:#F8FAFC; border:1.5px solid #94A3B8; border-left:5px solid #9E7316; border-radius:10px; padding:18px 22px; margin-bottom:18px; }}
+  section {{ background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:10px; padding:18px 22px; margin:16px 0; }}
+  .tbl-wrap {{ width:100%; overflow:auto; max-height:460px; border:1.5px solid #94A3B8; border-radius:8px; margin-top:10px; }}
+  table {{ width:100%; border-collapse:collapse; font-size:14px; font-family:'Times New Roman', Times, serif; color:#000000; }}
+  th, td {{ border:1px solid #94A3B8; padding:8px 11px; text-align:left; vertical-align:top; color:#000000; min-width:120px; }}
+  th {{ background:#E2E8F0; color:#000000; font-weight:700; position:sticky; top:0; }}
+  tbody tr:nth-child(even) {{ background:#F8FAFC; }}
 </style></head><body>
 <div class="hero">
   <h1>PROPERTY-MATE ENTERPRISE · 10-SECTION INTELLIGENCE REPORT ({inv_id})</h1>
   <p><strong>Suitability Score:</strong> {score}/100 · <strong>Recommendation:</strong> {rec} · <strong>Evidence Coverage:</strong> {cov}%</p>
   <p><strong>Outcome:</strong> {outcome}</p>
-  <p style="font-size:12.5px;color:#475569;">Disclaimer: Documentary, analytical &amp; geospatial screening report only — NOT a government title certificate or substitute for a qualified property advocate.</p>
+  <p style="font-size:13px;color:#0F172A;font-weight:600;">Disclaimer: Documentary, analytical &amp; geospatial screening report only — NOT a government title certificate or substitute for a qualified property advocate.</p>
 </div>
-{''.join(sec_blocks)}</body></html>""".encode("utf-8")
+{''.join(sec_blocks).replace('<table>', '<div class="tbl-wrap"><table>').replace('</table>', '</table></div>')}</body></html>""".encode("utf-8")
 
     ex = report["executive_summary"]
 
@@ -628,8 +631,43 @@ def export_report_html(report: Dict[str, Any]) -> bytes:
 
 
 def export_evidence_register_xlsx(report: Dict[str, Any]) -> bytes:
-    """Export a valid multi-sheet ECMA-376 Excel Evidence Register (.xlsx) using Python stdlib zipfile."""
+    """Export a clean, styled multi-sheet ECMA-376 Excel Evidence Register (.xlsx) with black Times New Roman font & freeze panes."""
     import zipfile
+
+    _STYLES_XML = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<fonts count="2">'
+        '<font><sz val="11"/><color rgb="FF000000"/><name val="Times New Roman"/></font>'
+        '<font><b/><sz val="11"/><color rgb="FF000000"/><name val="Times New Roman"/></font>'
+        '</fonts>'
+        '<fills count="3">'
+        '<fill><patternFill patternType="none"/></fill>'
+        '<fill><patternFill patternType="gray125"/></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFE2E8F0"/><bgColor indexed="64"/></patternFill></fill>'
+        '</fills>'
+        '<borders count="2">'
+        '<border><left/><right/><top/><bottom/><diagonal/></border>'
+        '<border>'
+        '<left style="thin"><color rgb="FF94A3B8"/></left>'
+        '<right style="thin"><color rgb="FF94A3B8"/></right>'
+        '<top style="thin"><color rgb="FF94A3B8"/></top>'
+        '<bottom style="thin"><color rgb="FF94A3B8"/></bottom>'
+        '<diagonal/>'
+        '</border>'
+        '</borders>'
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+        '<cellXfs count="2">'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1">'
+        '<alignment vertical="top" wrapText="1"/>'
+        '</xf>'
+        '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1">'
+        '<alignment vertical="center" wrapText="1"/>'
+        '</xf>'
+        '</cellXfs>'
+        '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
+        '</styleSheet>'
+    ).encode("utf-8")
 
     def _sheet_xml(headers: List[str], rows: List[List[object]]) -> bytes:
         def _col_letter(idx: int) -> str:
@@ -640,18 +678,43 @@ def export_evidence_register_xlsx(report: Dict[str, Any]) -> bytes:
                 res = chr(65 + rem) + res
             return res
 
-        def _cell(ref: str, val: object) -> str:
+        def _cell(ref: str, val: object, style_idx: int) -> str:
             s = html.escape(str(val if val is not None else ""))
-            return f'<c r="{ref}" t="inlineStr"><is><t>{s}</t></is></c>'
+            return f'<c r="{ref}" s="{style_idx}" t="inlineStr"><is><t xml:space="preserve">{s}</t></is></c>'
 
         all_rows = [headers] + rows
+        col_widths = [max(16, min(54, len(str(h)) + 6)) for h in headers]
+        for row in rows:
+            for c_idx, val in enumerate(row):
+                if c_idx < len(col_widths):
+                    col_widths[c_idx] = max(col_widths[c_idx], min(54, len(str(val or "")) + 4))
+
+        cols_xml = "".join(
+            f'<col min="{c_i}" max="{c_i}" width="{w}" customWidth="1"/>'
+            for c_i, w in enumerate(col_widths, start=1)
+        )
+
         row_xml = []
         for r_idx, row in enumerate(all_rows, start=1):
-            cells = "".join(_cell(f"{_col_letter(c_idx)}{r_idx}", val) for c_idx, val in enumerate(row))
-            row_xml.append(f'<row r="{r_idx}">{cells}</row>')
+            is_hdr = r_idx == 1
+            style_i = 1 if is_hdr else 0
+            max_lines = 1
+            if not is_hdr:
+                for c_idx, val in enumerate(row):
+                    w = col_widths[c_idx] if c_idx < len(col_widths) else 28
+                    txt_len = len(str(val or ""))
+                    max_lines = max(max_lines, min(6, max(1, (txt_len // max(10, w - 3)) + 1)))
+            ht = 26 if is_hdr else max(22, max_lines * 16 + 6)
+            cells = "".join(_cell(f"{_col_letter(c_idx)}{r_idx}", val, style_i) for c_idx, val in enumerate(row))
+            row_xml.append(f'<row r="{r_idx}" ht="{ht}" customHeight="1">{cells}</row>')
+
         xml_str = (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            '<sheetViews><sheetView workbookViewId="0">'
+            '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+            '</sheetView></sheetViews>'
+            f'<cols>{cols_xml}</cols>'
             f'<sheetData>{"".join(row_xml)}</sheetData>'
             '</worksheet>'
         )
@@ -681,9 +744,9 @@ def export_evidence_register_xlsx(report: Dict[str, Any]) -> bytes:
         [
             d.doc_id if hasattr(d, "doc_id") else d.get("doc_id", ""),
             d.filename if hasattr(d, "filename") else d.get("filename", ""),
-            d.selected_category if hasattr(d, "selected_category") else d.get("category", ""),
-            d.primary_language if hasattr(d, "primary_language") else d.get("language", ""),
-            d.page_count if hasattr(d, "page_count") else d.get("page_count", 1),
+            d.selected_category if hasattr(d, "selected_category") else d.get("Detected Category", d.get("category", "")),
+            d.primary_language if hasattr(d, "primary_language") else d.get("Language", d.get("language", "")),
+            d.page_count if hasattr(d, "page_count") else d.get("Pages", d.get("page_count", 1)),
         ]
         for d in (report.get("forensic_docs") or report.get("documents", []))
     ]
@@ -713,6 +776,7 @@ def export_evidence_register_xlsx(report: Dict[str, Any]) -> bytes:
             '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
             '<Default Extension="xml" ContentType="application/xml"/>'
             '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+            '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
             f'{overrides}</Types>',
         )
         zf.writestr(
@@ -736,13 +800,14 @@ def export_evidence_register_xlsx(report: Dict[str, Any]) -> bytes:
         wb_rels = "".join(
             f'<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i}.xml"/>'
             for i in range(1, len(sheets) + 1)
-        )
+        ) + f'<Relationship Id="rId{len(sheets) + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
         zf.writestr(
             "xl/_rels/workbook.xml.rels",
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             f'{wb_rels}</Relationships>',
         )
+        zf.writestr("xl/styles.xml", _STYLES_XML)
         for i, (_name, hdrs, rws) in enumerate(sheets, start=1):
             zf.writestr(f"xl/worksheets/sheet{i}.xml", _sheet_xml(hdrs, rws))
     return buf.getvalue()

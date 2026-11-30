@@ -182,8 +182,9 @@ def detect_spelling_and_field_errors(
         ordered = list(distinct_surveys.items())
         ref_num, ref_items = ordered[0]
         for other_num, other_items in ordered[1:]:
-            if ref_num.split("/")[0] == other_num.split("/")[0] and ref_num != other_num:
+            if ref_num != other_num:
                 sample = other_items[0]
+                same_base = ref_num.split("/")[0] == other_num.split("/")[0]
                 findings.append(
                     SpellingFinding(
                         finding_id=f"err_{uuid.uuid4().hex[:8]}",
@@ -192,11 +193,13 @@ def detect_spelling_and_field_errors(
                         reference_text=ref_items[0].raw_text,
                         suggested_correction=None,
                         finding_type="survey_discrepancy",
-                        severity=StatusIndicator.REVIEW_REQUIRED,
+                        severity=StatusIndicator.REVIEW_REQUIRED if same_base else StatusIndicator.POTENTIAL_ERROR,
                         page_number=sample.page_number,
                         explanation=(
                             f"Multiple subdivision/survey variants share base '{ref_num.split('/')[0]}' "
                             f"({ref_num} vs {other_num}). Verify whether both belong to the property schedule."
+                            if same_base
+                            else f"Distinct survey numbers detected within document ({ref_num} vs {other_num}). Verify that no typographical error or mismatched schedule occurred."
                         ),
                         bbox=sample.bboxes[0] if sample.bboxes else None,
                     )
