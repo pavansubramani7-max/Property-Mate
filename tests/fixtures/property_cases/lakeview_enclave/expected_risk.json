@@ -1,0 +1,45 @@
+{
+  "suitability_score": 16.0,
+  "recommendation": "DO NOT PROCEED",
+  "critical_overrides": [
+    {
+      "code": "SELLER_IDENTITY_CONFLICT",
+      "reason": "Multiple distinct seller/owner names found across active transfer records: Mahendra Varma (03_LV_EC_Unreleased_Mortgage.pdf), Mahendraa Varma (02_LV_Khata_B_Mismatch.pdf), Suresh Chandra Verma (04_LV_Tax_Discontinuous.pdf)",
+      "source": "03_LV_EC_Unreleased_Mortgage.pdf, 02_LV_Khata_B_Mismatch.pdf, 04_LV_Tax_Discontinuous.pdf"
+    },
+    {
+      "code": "UNCONVERTED_B_KHATA",
+      "reason": "B-Khata classification without full conversion approval in 02_LV_Khata_B_Mismatch.pdf.",
+      "source": "02_LV_Khata_B_Mismatch.pdf"
+    },
+    {
+      "code": "UNRELEASED_MORTGAGE",
+      "reason": "Mortgage reference in '03_LV_EC_Unreleased_Mortgage.pdf' lacks a corresponding registered Release / Reconveyance Deed.",
+      "source": "03_LV_EC_Unreleased_Mortgage.pdf"
+    },
+    {
+      "code": "ENVIRONMENTAL_FLOOD_DRAIN_OVERLAP",
+      "reason": "Waterbody / drainage / flood exposure indicators coincide within configured geospatial screening band.",
+      "source": "Synthetic Lakeview Primary Drain"
+    },
+    {
+      "code": "CONFLICTING_SURVEY_NUMBERS",
+      "reason": "Conflicting primary Survey Numbers across documents: 01_LV_Sale_Deed_2025.pdf: 91/2; 02_LV_Khata_B_Mismatch.pdf: 91/7; 03_LV_EC_Unreleased_Mortgage.pdf: 518/2024, 91/2; 04_LV_Tax_Discontinuous.pdf: 91/2",
+      "source": "01_LV_Sale_Deed_2025.pdf, 02_LV_Khata_B_Mismatch.pdf, 03_LV_EC_Unreleased_Mortgage.pdf, 04_LV_Tax_Discontinuous.pdf"
+    },
+    {
+      "code": "ACTIVE_LITIGATION_NOTICE",
+      "reason": "Litigation/stay/demolition notice 'Civil Suit' detected.",
+      "source": "03_LV_EC_Unreleased_Mortgage.pdf"
+    }
+  ],
+  "temporal_anomalies": {
+    "missing_transactions": 1,
+    "impossible_date_sequences": 1,
+    "inconsistent_parties": 1,
+    "conflicting_survey_numbers": 1,
+    "duplicate_ownership_claims": 0,
+    "missing_mortgage_releases": 1,
+    "conflicting_property_measurements": 1
+  }
+}

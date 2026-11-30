@@ -312,8 +312,12 @@ def test_25_section_investigation_dossier_and_12d_risk_engine() -> None:
         dossier = build_25_section_investigation_dossier(session_res)
         assert dossier["investigation_id"].startswith("INV-")
         assert dossier["dossier_outcome"] in INVESTIGATION_OUTCOMES
-        assert len(dossier["sections_27"]) == 27
-        assert [s["section_number"] for s in dossier["sections_27"]] == list(range(1, 28))
+        assert len(dossier["sections_10"]) == 10
+        assert [s["section_number"] for s in dossier["sections_10"]] == list(range(1, 11))
+        assert "suitability" in dossier and dossier["suitability"]["recommendation"] in {
+            "PROCEED", "PROCEED WITH CAUTION", "DO NOT PROCEED", "INSUFFICIENT EVIDENCE"
+        }
+        assert "geospatial" in dossier and "government_integrations" in dossier["geospatial"]
         assert len(dossier["missing_doc_matrix"]) == len(dossier["missing_records"])
 
         # Verify all 12 Risk Categories covered + severity separated from confidence
@@ -342,11 +346,28 @@ def test_25_section_investigation_dossier_and_12d_risk_engine() -> None:
         assert len(hm.data) == 1
         assert len(cov.data) == 1
 
-        # Advanced Section-Selectable Black & Gold Dossier PDF export
+        # Canonical 10-Section HTML & 9-Sheet XLSX + Section-Selectable PDF exports
+        import io
+        import zipfile
+        from reporting.intelligence_report_engine import export_evidence_register_xlsx, export_report_html
+
+        html_10 = export_report_html(dossier).decode("utf-8")
+        assert "SECTION 01 — EXECUTIVE PROPERTY INTELLIGENCE" in html_10
+        assert "SECTION 10 — FINAL PURCHASE SUITABILITY AND DECISION INTELLIGENCE" in html_10
+        xlsx_bytes = export_evidence_register_xlsx(dossier)
+        with zipfile.ZipFile(io.BytesIO(xlsx_bytes), "r") as zf:
+            wb_xml = zf.read("xl/workbook.xml").decode("utf-8")
+            for sheet_name in (
+                "Document_Inventory", "Ownership_Chronology", "Financial_EC_Entries",
+                "Government_Records", "Geospatial_Findings", "Risk_Register",
+                "Missing_Evidence", "Suitability_Scoring", "Verification_Checklist",
+            ):
+                assert sheet_name in wb_xml
+
         pdf_bytes = generate_pdf_report(
             session_res,
             dossier=dossier,
-            selected_sections=[1, 2, 7, 22, 24, 25, 26, 27],
+            selected_sections=[1, 2, 6, 9, 10],
         )
         assert pdf_bytes.startswith(b"%PDF")
         assert len(pdf_bytes) > 3000

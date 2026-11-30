@@ -14,7 +14,7 @@ from legal_knowledge.llm_provider import call_llm_provider, get_provider_status
 from legal_knowledge.rag_engine import hybrid_retrieve_and_rerank
 from legal_knowledge.terminology import DEED_EXPLANATIONS, LEGAL_GLOSSARY
 from nlp.translator import evaluate_translation_quality, resolve_lang_code, translate_text
-from reporting.dossier_builder import build_25_section_investigation_dossier
+from reporting.dossier_builder import build_10_section_investigation_report
 
 ANSWER_MODES = (
     "Property-Mate Grounded Mode",
@@ -82,9 +82,9 @@ def detect_intent(query: str) -> str:
         return "greeting"
     if any(w in ql for w in ("emi", "calculate", "yield", "roi", "interest", "sqft", "sq ft", "sq.ft", "acre", "gunta")) and re.search(r"\d", ql):
         return "financial_math"
-    if any(w in ql for w in ("dossier", "27 section", "27-section", "risk heatmap", "12 risk", "full report", "generate report", "ownership graph", "chronology", "timeline")):
+    if any(w in ql for w in ("10 section", "10-section", "report", "suitability", "safe to purchase", "safe to buy", "chronology", "timeline", "score", "lake", "drain", "sewage", "flood")):
         return "risk_dossier"
-    if any(w in ql for w in ("uploaded", "this document", "this deed", "seller", "buyer", "survey", "khata", "ec", "encumbrance", "mortgage", "boundary", "clause", "discrepancy", "missing", "registration", "sale deed", "mother deed", "rtc", "pahani", "rera", "section 54", "section 58", "section 17", "property", "title", "land")):
+    if any(w in ql for w in ("uploaded", "this document", "this deed", "seller", "buyer", "survey", "khata", "ec", "encumbrance", "mortgage", "boundary", "clause", "discrepancy", "missing", "registration", "sale deed", "mother deed", "rtc", "pahani", "rera", "section 54", "section 58", "section 17", "property", "title", "land", "government land", "evidence")):
         return "property_intelligence"
     if any(w in ql for w in ("section ", "act,", "statute", "law", "legal", "litigation", "court", "succession")):
         return "legal_statutory"
@@ -172,46 +172,31 @@ def _build_visual_payloads(
     if not session_res or not session_res.documents:
         return {}
     payload: Dict[str, Any] = {}
-    if session_res.knowledge_graph:
-        kg = session_res.knowledge_graph
-        payload["ownership_graph"] = {
-            "nodes": [
-                {
-                    "id": n.node_id,
-                    "label": n.label,
-                    "category": n.node_type,
-                    "document": n.source_document,
-                    "page": n.page_number,
-                }
-                for n in kg.nodes[:45]
-            ],
-            "edges": [
-                {
-                    "source": e.source_id,
-                    "target": e.target_id,
-                    "relation": e.relation,
-                    "document": e.source_document,
-                    "page": e.page_number,
-                }
-                for e in kg.edges[:60]
-            ],
-        }
     if dossier:
-        payload["risk_heatmap"] = [
-            {
-                "category": r["risk_category"],
-                "severity": r["severity"],
-                "confidence": round(float(r["confidence"]), 3),
-                "explanation": r["explanation"],
+        suit = dossier.get("suitability", {})
+        geo = dossier.get("geospatial", {})
+        if suit:
+            payload["suitability_breakdown"] = {
+                "score": suit.get("suitability_score", 0),
+                "recommendation": suit.get("recommendation", "INSUFFICIENT EVIDENCE"),
+                "pillar_scores": suit.get("pillar_scores", {}),
+                "weights": suit.get("weights", {}),
+                "deductions": suit.get("deduction_ledger", []),
+                "critical_overrides": suit.get("critical_overrides", []),
             }
-            for r in dossier.get("twelve_risk_items", [])
-        ]
+        if geo:
+            payload["geospatial_map"] = {
+                "coordinates": geo.get("coordinates", {}),
+                "findings": geo.get("geospatial_findings", [])[:8],
+                "dataset_name": geo.get("dataset_name", ""),
+                "dataset_update_date": geo.get("dataset_update_date", ""),
+            }
         payload["chronology_timeline"] = dossier.get("events", [])[:20]
         payload["dossier_summary"] = {
             "investigation_id": dossier.get("investigation_id", ""),
             "outcome": dossier.get("dossier_outcome", ""),
             "property_classification": dossier.get("property_classification", ""),
-            "sections_count": len(dossier.get("sections_27", [])),
+            "sections_count": len(dossier.get("sections_10") or dossier.get("sections", [])),
             "completeness": dossier.get("completeness_metrics", {}),
         }
         if intent == "risk_dossier":
@@ -222,7 +207,7 @@ def _build_visual_payloads(
                     "title": s["title"],
                     "summary": s["summary"],
                 }
-                for s in dossier.get("sections_27", [])[:12]
+                for s in (dossier.get("sections_10") or dossier.get("sections", []))[:10]
             ]
     return payload
 
@@ -252,7 +237,7 @@ def run_legit_ai_query(
 
     dossier: Optional[Dict[str, Any]] = None
     if session_res and session_res.documents:
-        dossier = build_25_section_investigation_dossier(session_res)
+        dossier = build_10_section_investigation_report(session_res)
     elif saved_inv and saved_inv.get("dossier"):
         dossier = saved_inv["dossier"]
 
@@ -343,15 +328,70 @@ def run_legit_ai_query(
                     )
             for mr in dossier.get("missing_records", [])[:6]:
                 missing_warnings.append(str(mr))
-            if intent == "risk_dossier" or any(w in q.lower() for w in ("report", "dossier", "risk", "summary")):
+            suit = dossier.get("suitability") or {}
+            geo = dossier.get("geospatial") or {}
+            temp = dossier.get("temporal_analysis") or {}
+            ql_d = q.lower()
+
+            # Specific evidence-grounded handlers for Part 9 Investigation Questions
+            if any(w in ql_d for w in ("safe to purchase", "safe to buy", "suitability", "score", "decreased", "should i buy", "proceed")):
+                ded_lines = [f"  - `- {d['points_deducted']}` pts ({d['pillar']}): {d['reason']} [{d['source']}]" for d in suit.get("deduction_ledger", [])]
+                ov_lines = [f"  - **[CRITICAL OVERRIDE]** {ov['reason']} ({ov['source']})" for ov in suit.get("critical_overrides", [])]
+                answer_sections.append(
+                    f"### Purchase Suitability & Decision Analysis\n"
+                    f"- **Suitability Score:** `{suit.get('suitability_score', 'N/A')}/100` | **Recommendation:** **{suit.get('recommendation', 'INSUFFICIENT EVIDENCE')}**\n"
+                    f"- **Evidence Coverage:** {suit.get('evidence_coverage_pct', 0)}% ({suit.get('missing_document_count', 0)} recommended document category gaps)\n"
+                    + ("- **Score Deductions:**\n" + "\n".join(ded_lines) + "\n" if ded_lines else "- No pillar deductions recorded inside supplied documents.\n")
+                    + ("- **Critical Overrides Applied:**\n" + "\n".join(ov_lines) if ov_lines else "")
+                )
+                inferences.append(suit.get("score_calculation_explanation", "Documentary assessment only; verify originals before closing."))
+
+            if any(w in ql_d for w in ("lake", "drain", "sewage", "flood", "distance", "far", "water", "location", "coordinate", "latitude", "longitude")):
+                c_info = geo.get("coordinates", {})
+                g_rows = geo.get("geospatial_findings", [])
+                w_rows = [g for g in g_rows if g.get("feature_kind") in {"lake", "stormwater_drain", "sewage_infrastructure", "flood_zone", "waterbody"}]
+                if not c_info.get("found"):
+                    answer_sections.append(
+                        f"### Geospatial & Waterbody Proximity Screening\n"
+                        f"- **Coordinate Status:** `{c_info.get('validation_status', 'MISSING_COORDINATES')}` — {c_info.get('warning', 'No coordinates detected in uploaded documents.')}\n"
+                        f"- Supply verified latitude/longitude coordinates to measure proximity against {geo.get('dataset_name', 'reference GIS datasets')}."
+                    )
+                else:
+                    lines_g = [
+                        f"- **{g['feature_name']}** ({g.get('feature_kind', '').replace('_', ' ').title()}): `{g['distance_meters']} m` away · Status: `{g['verification_status']}` · Dataset: `{g['source_dataset']}` ({g['dataset_update_date']})"
+                        for g in (w_rows[:4] or g_rows[:4])
+                    ]
+                    answer_sections.append(
+                        f"### Geospatial & Environmental Screening\n"
+                        f"- **Coordinates Evaluated:** `{c_info.get('lat')}, {c_info.get('lon')}` (`{c_info.get('validation_status')}` from `{c_info.get('source_document')}`)\n"
+                        + "\n".join(lines_g)
+                        + f"\n- **Note:** {geo.get('screening_disclaimer', '')}"
+                    )
+
+            if any(w in ql_d for w in ("seller", "same person", "owner", "title", "mortgage", "released", "survey", "rtc", "government land", "missing")):
+                anoms = temp.get("anomalies", [])
+                if anoms:
+                    contradiction_warnings.extend(f"[{a['anomaly_type']}] {a['summary']}" for a in anoms)
+                sec5_alerts = [s["title"] for s in geo.get("document_environmental_signals", []) if s.get("signal_category") == "govt_land_indicator"]
+                if "government land" in ql_d or "restriction" in ql_d:
+                    answer_sections.append(
+                        "### Government Land & Regulatory Check\n"
+                        + (
+                            "- Detected restriction signals in uploaded text: " + "; ".join(sec5_alerts)
+                            if sec5_alerts
+                            else "- Uploaded documents do NOT contain an explicit government-land restriction keyword; however, live Bhoomi RTC, Mutation, and Acquisition registers must still be verified independently."
+                        )
+                    )
+
+            if intent == "risk_dossier" or any(w in ql_d for w in ("report", "dossier", "summary", "10 section", "10-section")):
                 ex = dossier.get("executive_summary", {})
                 inferences.append(
                     f"Investigation `{dossier.get('investigation_id')}` Outcome: {dossier.get('dossier_outcome')} "
                     f"(Documentary status only, not a legal title certificate)."
                 )
                 answer_sections.append(
-                    f"### 27-Section Property Intelligence Summary\n"
-                    f"- **Investigation ID:** `{dossier.get('investigation_id')}`\n"
+                    f"### 10-Section Property Intelligence Report Summary\n"
+                    f"- **Investigation ID:** `{dossier.get('investigation_id')}` | **Recommendation:** **{suit.get('recommendation', 'PROCEED WITH CAUTION')}** ({suit.get('suitability_score', 'N/A')}/100)\n"
                     f"- **Property Classification:** {dossier.get('property_classification')}\n"
                     f"- **Applicable Regime:** {dossier.get('state_regime')}\n"
                     f"- **Outcome:** {dossier.get('dossier_outcome')}\n"
@@ -402,9 +442,9 @@ def run_legit_ai_query(
         if intent == "greeting":
             answer_sections.append(
                 "Hello! I am **LEGIT AI**, the central intelligence engine of Property-Mate.\n\n"
-                "Ask me **general knowledge, technical, financial, or statutory legal questions**, or **attach property documents** "
-                "(Sale Deeds, Mother Deeds, Khata, Encumbrance Certificates, RTC) to run a full 27-section forensic investigation, "
-                "12-category risk matrix, and interactive 3D knowledge graph."
+                "Ask me **general property, statutory, financial, or geospatial questions**, or **upload property documents** "
+                "(Sale Deeds, Mother Deeds, Khata, Encumbrance Certificates, RTC) to generate a complete **10-Section Property Intelligence Report**, "
+                "100-point Purchase Suitability Score, and source-linked evidence citations."
             )
         else:
             for kws, txt in _GENERAL_KNOWLEDGE_TOPICS:
@@ -529,9 +569,9 @@ def _localize_and_finalize(
     follow_ups: List[str] = []
     if citations or extracted_facts:
         follow_ups = [
-            "Show missing documents & external verification gaps",
-            "Inspect ownership chain & extracted chronology events",
-            "Generate the complete 27-Section Property Dossier summary",
+            "Is this property safe to purchase and why has the suitability score changed?",
+            "How far is the nearest lake or drain, and which documents are missing?",
+            "Generate the complete 10-Section Property Intelligence Report summary",
         ]
     elif intent == "financial_math":
         follow_ups = [

@@ -166,11 +166,11 @@ def build_pdf_report_bytes(
         f"<p><strong>Outcome:</strong> {_esc(outcome_str)}</p></div>"
     )
     parts.append(f"<h2>{t_lbl('Consolidated Multilingual Property Intelligence & Due Diligence Report')}</h2>")
-    if dossier and dossier.get("sections_25"):
-        sec_list = dossier["sections_25"]
-        keep_nums = set(selected_sections) if selected_sections else {s["section_number"] for s in sec_list}
-        toc_items = "".join(f"<li>{_esc(s['title'])}</li>" for s in sec_list if s["section_number"] in keep_nums)
-        parts.append(f"<div class='toc-box'><strong>Dossier Table of Contents ({len(keep_nums)} Sections Included)</strong><ul>{toc_items}</ul></div>")
+    canonical_secs = (dossier or {}).get("sections_10") or (dossier or {}).get("sections") or []
+    if canonical_secs:
+        keep_nums = set(selected_sections) if selected_sections else {s["section_number"] for s in canonical_secs}
+        toc_items = "".join(f"<li>{_esc(s['title'])}</li>" for s in canonical_secs if s["section_number"] in keep_nums)
+        parts.append(f"<div class='toc-box'><strong>10-Section Report Table of Contents ({len(keep_nums)} Sections Included)</strong><ul>{toc_items}</ul></div>")
     parts.append(
         "<table>"
         f"<tr><th>{t_lbl('Field')}</th><th>{t_lbl('Value')}</th></tr>"
@@ -438,17 +438,18 @@ def build_pdf_report_bytes(
     else:
         parts.append(f"<p>{t_body('No human lawyer review entries have been recorded on this report version yet.')}</p>")
 
-    # Render Complete 25-Section Dossier & Evidence Annexures when provided
-    if dossier and dossier.get("sections_25"):
-        keep_nums = set(selected_sections) if selected_sections else {s["section_number"] for s in dossier["sections_25"]}
-        parts.append("<h2>Complete 25-Section Property Investigation Dossier &amp; Annexures</h2>")
-        for sec in dossier["sections_25"]:
+    # Render Complete Canonical 10-Section Property Intelligence Report when provided
+    canonical_secs = (dossier or {}).get("sections_10") or (dossier or {}).get("sections") or []
+    if canonical_secs:
+        keep_nums = set(selected_sections) if selected_sections else {s["section_number"] for s in canonical_secs}
+        parts.append("<h2>Complete 10-Section Property Intelligence &amp; Decision Report</h2>")
+        for sec in canonical_secs:
             if sec["section_number"] not in keep_nums:
                 continue
             parts.append(f"<h3>{_esc(sec['title'])}</h3>")
             parts.append(f"<p>{t_body(sec.get('summary', ''), all_protected)}</p>")
             if sec.get("key_points"):
-                parts.append("<ul>" + "".join(f"<li>{t_body(kp, all_protected)}</li>" for kp in sec["key_points"]) + "</ul>")
+                parts.append("<ul>" + "".join(f"<li>{t_body(kp, all_protected)}</li>" for kp in sec["key_points"] if kp) + "</ul>")
             if sec.get("warnings"):
                 parts.append(f"<div class='notice'><strong>Verification Alerts:</strong> {t_body('; '.join(sec['warnings']), all_protected)}</div>")
             t_rows = sec.get("table_rows") or []

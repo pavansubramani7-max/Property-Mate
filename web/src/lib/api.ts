@@ -3,8 +3,11 @@ import type {
   AuthUser,
   Conversation,
   ConversationMessage,
+  GovernmentPortalRecord,
+  InvestigationJob,
   InvestigationRecord,
   LegitQueryResult,
+  ModelRegistryItem,
 } from "./types";
 
 export const API_BASE =
@@ -311,6 +314,55 @@ export async function createSampleInvestigation(preferredLanguage: string, conve
     { method: "POST" }
   );
   return data.investigation;
+}
+
+export async function createSyntheticCaseInvestigation(
+  caseName: "green_meadows" | "lakeview_enclave",
+  preferredLanguage: string,
+  conversationId?: string
+) {
+  const qs = new URLSearchParams({ preferred_language: preferredLanguage });
+  if (conversationId) qs.set("conversation_id", conversationId);
+  const data = await apiFetch<{ investigation: InvestigationRecord }>(
+    `/api/v1/cases/${caseName}?${qs.toString()}`,
+    { method: "POST" }
+  );
+  return data.investigation;
+}
+
+export async function submitInvestigationJob(
+  files: File[],
+  preferredLanguage: string,
+  conversationId?: string,
+  overrideLat?: number,
+  overrideLon?: number
+) {
+  const fd = new FormData();
+  for (const f of files) fd.append("files", f);
+  fd.append("preferred_language", preferredLanguage);
+  if (conversationId) fd.append("conversation_id", conversationId);
+  if (overrideLat !== undefined) fd.append("override_lat", String(overrideLat));
+  if (overrideLon !== undefined) fd.append("override_lon", String(overrideLon));
+  const data = await apiFetch<{ job: InvestigationJob }>("/api/v1/jobs/investigate", {
+    method: "POST",
+    body: fd,
+  });
+  return data.job;
+}
+
+export async function getJobStatus(jobId: string) {
+  const data = await apiFetch<{ job: InvestigationJob }>(`/api/v1/jobs/${jobId}`);
+  return data.job;
+}
+
+export async function getModelRegistry() {
+  const data = await apiFetch<{ models: ModelRegistryItem[] }>("/api/v1/models/registry");
+  return data.models;
+}
+
+export async function getGeospatialIntegrations() {
+  const data = await apiFetch<{ integrations: GovernmentPortalRecord[] }>("/api/v1/geospatial/integrations");
+  return data.integrations;
 }
 
 export async function uploadInvestigationFiles(

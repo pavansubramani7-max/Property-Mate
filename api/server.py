@@ -14,22 +14,25 @@ from io import BytesIO
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from core.authentication import AuthService
+from core.model_registry import get_model_registry_rows
 from core.privacy_manager import cleanup_session_temp_dir
 from core.rbac import ROLE_CAPABILITIES, has_capability, role_display_name
 from core.workflow_manager import build_sample_sale_deed_pdf, run_verification_session
 from database.legit_repository import LegitRepository
 from database.models import UserRole
 from database.workspace_repository import WorkspaceRepository
+from geospatial.geospatial_engine import ScreeningBands, evaluate_geospatial_intelligence
+from geospatial.government_integrations import get_government_portal_registry
 from legal_knowledge.legit_ai_engine import ANSWER_MODES, run_legit_ai_query
 from legal_knowledge.llm_provider import get_provider_status, stream_text_tokens
 from nlp.translator import SUPPORTED_LANGUAGES
-from reporting.dossier_builder import build_25_section_investigation_dossier
+from reporting.dossier_builder import build_10_section_investigation_report
 from reporting.intelligence_report_engine import (
     export_events_csv,
     export_evidence_register_xlsx,
@@ -37,6 +40,7 @@ from reporting.intelligence_report_engine import (
     export_report_json,
 )
 from reporting.report_generator import generate_pdf_report
+from tests.fixtures.property_cases import build_green_meadows_bundle, build_lakeview_enclave_bundle
 from utils.file_utils import detect_file_format
 
 app = FastAPI(
@@ -649,6 +653,8 @@ def _run_and_persist_investigation(
     preferred_language: str,
     documents_related: Optional[bool],
     conversation_id: Optional[str] = None,
+    override_lat: Optional[float] = None,
+    override_lon: Optional[float] = None,
 ) -> Dict[str, Any]:
     sid = f"{owner_username}_{uuid.uuid4().hex[:8]}"
     res, warns, errs = run_verification_session(
@@ -664,21 +670,15 @@ def _run_and_persist_investigation(
     ws = _WS_REPO.ensure_default_workspace(owner_username)
     res.workspace_id = ws.id
     res.workspace_name = ws.property_name
-    dossier = build_25_section_investigation_dossier(res, lawyer_reviews=_WS_REPO.list_lawyer_reviews(ws.id))
+    dossier = build_10_section_investigation_report(
+        res,
+        lawyer_reviews=_WS_REPO.list_lawyer_reviews(ws.id),
+        override_lat=override_lat,
+        override_lon=override_lon,
+    )
     inv_id = str(dossier["investigation_id"])
     _LIVE_SESSIONS[f"{owner_username}::{inv_id}"] = res
 
-    graphs = {
-        "nodes": [
-            {"id": n.node_id, "label": n.label, "category": n.node_type, "document": n.source_document, "page": n.page_number}
-            for n in (res.knowledge_graph.nodes if res.knowledge_graph else [])
-        ],
-        "edges": [
-            {"source": e.source_id, "target": e.target_id, "relation": e.relation, "document": e.source_document, "page": e.page_number}
-            for e in (res.knowledge_graph.edges if res.knowledge_graph else [])
-        ],
-        "risk_heatmap": dossier.get("twelve_risk_items", []),
-    }
     risk_score = float(res.risk_index.overall_score) if res.risk_index else 0.0
     title = ", ".join(d.filename for d in res.documents[:2]) + (f" (+{len(res.documents) - 2})" if len(res.documents) > 2 else "")
     sanitized_dossier = {
@@ -692,9 +692,14 @@ def _run_and_persist_investigation(
             "executive_summary",
             "completeness_metrics",
             "quality_control",
-            "sections_27",
+            "sections",
+            "sections_10",
+            "forensic_docs",
+            "suitability",
+            "geospatial",
+            "temporal_analysis",
+            "advocate_checklist",
             "twelve_risk_items",
-            "five_dimension_risk",
             "property_identity_profile",
             "events",
             "evidence_records",
@@ -716,6 +721,8 @@ def _run_and_persist_investigation(
             "warnings": warns,
             "documents_processed": len(res.documents),
             "completeness": dossier["completeness_metrics"],
+            "suitability_score": dossier["suitability"]["suitability_score"],
+            "recommendation": dossier["suitability"]["recommendation"],
             "documents": [
                 {
                     "filename": d.filename,
@@ -729,7 +736,7 @@ def _run_and_persist_investigation(
         },
         dossier=sanitized_dossier,
         events=dossier.get("events", []),
-        graphs=graphs,
+        graphs={},
     )
     for d in res.documents:
         _WS_REPO.record_document_index(ws.id, owner_username, d.filename, d.selected_category, d.primary_language, d.page_count)
@@ -760,6 +767,156 @@ def api_sample_investigation(
         conversation_id=conversation_id,
     )
     return {"investigation": inv}
+
+
+@app.post("/api/v1/cases/{case_name}")
+def api_synthetic_case_investigation(
+    case_name: str,
+    preferred_language: str = "English",
+    conversation_id: Optional[str] = None,
+    sess: Dict[str, Any] = Depends(_require_auth),
+) -> Dict[str, Any]:
+    slug = case_name.lower().strip()
+    if slug == "green_meadows":
+        items = build_green_meadows_bundle()
+    elif slug == "lakeview_enclave":
+        items = build_lakeview_enclave_bundle()
+    else:
+        raise HTTPException(status_code=400, detail="case_name must be 'green_meadows' or 'lakeview_enclave'.")
+    inv = _run_and_persist_investigation(
+        owner_username=sess["username"],
+        role=sess["role"],
+        items=items,
+        preferred_language=preferred_language,
+        documents_related=True,
+        conversation_id=conversation_id,
+    )
+    return {"investigation": inv}
+
+
+def _background_job_worker(
+    job_id: str,
+    owner_username: str,
+    role: str,
+    items: List[tuple[str, bytes, str]],
+    preferred_language: str,
+    documents_related: Optional[bool],
+    conversation_id: Optional[str],
+    override_lat: Optional[float],
+    override_lon: Optional[float],
+) -> None:
+    try:
+        _LEGIT_REPO.update_job(job_id, owner_username, status="RUNNING", progress_pct=35, stage_label="OCR, NLP, Temporal & Geospatial Evaluation")
+        saved = _run_and_persist_investigation(
+            owner_username=owner_username,
+            role=role,
+            items=items,
+            preferred_language=preferred_language,
+            documents_related=documents_related,
+            conversation_id=conversation_id,
+            override_lat=override_lat,
+            override_lon=override_lon,
+        )
+        _LEGIT_REPO.update_job(
+            job_id,
+            owner_username,
+            status="COMPLETED",
+            progress_pct=100,
+            stage_label="10-Section Intelligence Report Ready",
+            investigation_id=str(saved["investigation_id"]),
+        )
+    except Exception as exc:
+        _LEGIT_REPO.update_job(
+            job_id,
+            owner_username,
+            status="FAILED",
+            progress_pct=100,
+            stage_label="Job Failed",
+            error_message=str(exc)[:300],
+        )
+
+
+@app.post("/api/v1/jobs/investigate")
+async def api_submit_investigation_job(
+    background_tasks: BackgroundTasks,
+    request: Request,
+    preferred_language: str = Form("English"),
+    conversation_id: Optional[str] = Form(None),
+    documents_related: Optional[bool] = Form(None),
+    override_lat: Optional[float] = Form(None),
+    override_lon: Optional[float] = Form(None),
+    files: List[UploadFile] = File(...),
+    x_csrf_token: str | None = Header(default=None),
+    sess: Dict[str, Any] = Depends(_require_auth),
+) -> Dict[str, Any]:
+    _require_csrf(request, sess, x_csrf_token)
+    items: List[tuple[str, bytes, str]] = []
+    for f in files:
+        raw = await f.read()
+        fname = f.filename or "document.pdf"
+        _scan_upload_security(fname, raw)
+        items.append((fname, raw, "Auto-detect automatically (AI classifier)"))
+    job = _LEGIT_REPO.create_job(sess["username"], stage_label="Files validated; queued for pipeline")
+    background_tasks.add_task(
+        _background_job_worker,
+        job["id"],
+        sess["username"],
+        sess["role"],
+        items,
+        preferred_language,
+        documents_related if len(items) > 1 else None,
+        conversation_id,
+        override_lat,
+        override_lon,
+    )
+    return {"job": job}
+
+
+@app.get("/api/v1/jobs")
+def api_list_jobs(sess: Dict[str, Any] = Depends(_require_auth)) -> Dict[str, Any]:
+    return {"jobs": _LEGIT_REPO.list_jobs(sess["username"])}
+
+
+@app.get("/api/v1/jobs/{job_id}")
+def api_get_job(job_id: str, sess: Dict[str, Any] = Depends(_require_auth)) -> Dict[str, Any]:
+    job = _LEGIT_REPO.get_job(job_id, sess["username"])
+    if not job:
+        raise HTTPException(status_code=404, detail="Job not found for this user.")
+    return {"job": job}
+
+
+@app.get("/api/v1/models/registry")
+def api_model_registry() -> Dict[str, Any]:
+    return {"models": get_model_registry_rows()}
+
+
+@app.get("/api/v1/geospatial/integrations")
+def api_geospatial_integrations() -> Dict[str, Any]:
+    return {"integrations": get_government_portal_registry()}
+
+
+@app.post("/api/v1/geospatial/evaluate")
+def api_evaluate_geospatial(
+    investigation_id: str,
+    override_lat: Optional[float] = None,
+    override_lon: Optional[float] = None,
+    lake_screening_m: float = 150.0,
+    drain_screening_m: float = 100.0,
+    sess: Dict[str, Any] = Depends(_require_auth),
+) -> Dict[str, Any]:
+    live_sess = _LIVE_SESSIONS.get(f"{sess['username']}::{investigation_id}")
+    if not live_sess:
+        inv = _LEGIT_REPO.get_investigation(investigation_id, sess["username"])
+        if not inv:
+            raise HTTPException(status_code=404, detail="Investigation not found.")
+        return {"geospatial": inv.get("dossier", {}).get("geospatial", {})}
+    geo = evaluate_geospatial_intelligence(
+        live_sess,
+        override_lat=override_lat,
+        override_lon=override_lon,
+        bands=ScreeningBands(lake_screening_m=lake_screening_m, drain_screening_m=drain_screening_m),
+    )
+    return {"geospatial": geo}
 
 
 @app.post("/api/v1/investigations/upload")

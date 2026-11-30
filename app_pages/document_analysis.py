@@ -8,7 +8,6 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from components.graph_3d import build_evidence_networkx_graph, build_plotly_evidence_figure
 from core.workflow_manager import reanalyze_document_from_text, refresh_session_after_corrections
 from database.models import BoundingBox, ExtractedEntity, StatusIndicator
 from legal_knowledge.terminology import detect_legal_terms_in_document
@@ -112,33 +111,17 @@ metric_grid.metric("Evidence Risk Index", f"{risk_idx.overall_score:.0f}/100", d
 
 st.space("small")
 
-# LIVE FULL-WIDTH 3D PROPERTY EVIDENCE & RISK GRAPH (Clean, uncluttered constellation view)
-with st.expander("Interactive 3D Property Evidence & Risk Knowledge Graph (Drag to Rotate · Scroll to Zoom)", expanded=True):
-    graph_controls = st.grid(3, min_column_width=280, gap="small")
-    graph_mode = graph_controls.segmented_control(
-        "Projection",
-        ["2D Clean", "3D Interactive"],
-        default="2D Clean",
-        key=f"da_3d_mode_{doc.doc_id}",
+# CLEAN COORDINATE & DOCUMENT PROVENANCE NOTICE (No Decorative 3D Graph)
+from geospatial.geospatial_engine import extract_and_validate_coordinates
+c_da = extract_and_validate_coordinates(session_res.documents)
+if c_da.get("found"):
+    st.info(
+        f"**Property Location ({c_da['validation_status']}):** `{c_da['lat']}, {c_da['lon']}` "
+        f"(Source: `{c_da['source_document']}` p.{c_da['page_number']}) — {c_da.get('boundary_disclaimer', '')}",
+        icon=":material/location_on:",
     )
-    G_ev = build_evidence_networkx_graph(session_res, risk_index=risk_idx)
-    avail_cats = sorted({str(d.get("category", "Evidence")) for n, d in G_ev.nodes(data=True) if n != "central_property"})
-    sel_cats = graph_controls.pills(
-        "Filter Domains",
-        avail_cats,
-        selection_mode="multi",
-        default=avail_cats,
-        key=f"da_3d_cats_{doc.doc_id}",
-    )
-    show_all_lbl = graph_controls.checkbox("Show all node labels", value=False, key=f"da_lbls_{doc.doc_id}")
-    fig_3d, _ = build_plotly_evidence_figure(
-        G_ev,
-        is_3d=(graph_mode != "2D Clean"),
-        allowed_categories=sel_cats or avail_cats,
-        show_leaf_labels=show_all_lbl,
-    )
-    fig_3d.update_layout(height=560)
-    st.plotly_chart(fig_3d, width="stretch", key=f"da_live_3d_graph_{doc.doc_id}", alt=f"{graph_mode} document evidence graph")
+elif c_da.get("warning"):
+    st.caption(f"Geospatial Coordinates ({c_da['validation_status']}): {c_da['warning']}")
 
 st.space("small")
 

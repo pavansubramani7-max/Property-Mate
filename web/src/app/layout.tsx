@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "LEGIT AI | Property-Mate Enterprise Intelligence",
+  title: "Property-Mate Enterprise | LEGIT AI Property Intelligence",
   description:
-    "Grounded, multilingual Indian property intelligence, due diligence, and legal-tech AI assistant powered by Property-Mate.",
+    "Analyze. Verify. Trust. Evidence-driven Indian property due diligence, 10-section intelligence reporting, geospatial verification, and LEGIT AI.",
 };
 
 export default function RootLayout({
@@ -13,8 +13,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
-      <body className="min-h-screen antialiased selection:bg-amber-500/30">
+    <html lang="en" suppressHydrationWarning>
+      <body className="min-h-screen bg-white text-slate-900 antialiased selection:bg-amber-200/60">
         {children}
       </body>
     </html>

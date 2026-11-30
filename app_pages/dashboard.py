@@ -25,7 +25,7 @@ preferred_lang = st.session_state.get("pm_preferred_language", "English")
 st.title("Dashboard — Upload & Investigate Property Records", icon=":material/upload_file:")
 st.caption(
     "Upload Sale Deeds, Mother Deeds, Khata Extracts, Encumbrance Certificates, Tax Receipts, or Scans. "
-    "Property-Mate investigates all evidence automatically and builds a complete 27-section intelligence dossier."
+    "Property-Mate investigates all evidence automatically and builds a complete 10-Section Property Intelligence Report."
 )
 
 session_res = st.session_state.get("pm_verification_session")
@@ -79,7 +79,7 @@ with st.container(border=True):
         open_existing_clicked = False
         if session_res and session_res.documents:
             open_existing_clicked = st.button(
-                "Open Active 27-Section Report",
+                "Open Active 10-Section Report",
                 icon=":material/picture_as_pdf:",
                 key="dash_report_btn",
             )

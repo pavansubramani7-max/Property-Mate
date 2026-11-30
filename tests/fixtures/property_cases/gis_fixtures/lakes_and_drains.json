@@ -1,0 +1,39 @@
+{
+  "dataset_name": "Synthetic GIS Waterbody & Drainage Screening Fixture",
+  "dataset_update_date": "2025-11-15",
+  "disclaimer": "Synthetic fictional test coordinates and features for automated evaluation only.",
+  "features": [
+    {
+      "feature_name": "Synthetic Green Pond",
+      "kind": "lake",
+      "lat": 12.9795,
+      "lon": 77.6590,
+      "source_dataset": "Synthetic Fixture GIS v1.0",
+      "dataset_update_date": "2025-11-15"
+    },
+    {
+      "feature_name": "Synthetic Emerald Tank",
+      "kind": "lake",
+      "lat": 12.9348,
+      "lon": 77.6746,
+      "source_dataset": "Synthetic Fixture GIS v1.0",
+      "dataset_update_date": "2025-11-15"
+    },
+    {
+      "feature_name": "Synthetic Lakeview Primary Drain",
+      "kind": "stormwater_drain",
+      "lat": 12.9346,
+      "lon": 77.6749,
+      "source_dataset": "Synthetic Fixture GIS v1.0",
+      "dataset_update_date": "2025-11-15"
+    },
+    {
+      "feature_name": "Synthetic Sewage Treatment Fringe",
+      "kind": "sewage_infrastructure",
+      "lat": 12.9341,
+      "lon": 77.6742,
+      "source_dataset": "Synthetic Fixture GIS v1.0",
+      "dataset_update_date": "2025-11-15"
+    }
+  ]
+}

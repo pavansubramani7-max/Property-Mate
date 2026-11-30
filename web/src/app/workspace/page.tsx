@@ -3,28 +3,27 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import dynamic from "next/dynamic";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   AlertTriangle,
   Copy,
+  Database,
   Download,
   Edit3,
   FileCheck2,
   FilePlus2,
+  FolderOpen,
+  Lock,
   LogOut,
-  Menu,
   Mic,
   MicOff,
-  Moon,
   Plus,
   RefreshCw,
   Search,
   Send,
   Shield,
   Square,
-  Sun,
   Trash2,
   UploadCloud,
 } from "lucide-react";
@@ -33,29 +32,34 @@ import type {
   AuthUser,
   Conversation,
   ConversationMessage,
+  GovernmentPortalRecord,
+  InvestigationJob,
   InvestigationRecord,
+  ModelRegistryItem,
 } from "@/lib/types";
 import {
   clearAuthSession,
   createConversation,
   createSampleInvestigation,
+  createSyntheticCaseInvestigation,
   deleteConversation,
   deleteInvestigation,
   editAndRegenerateMessage,
   getAuthSession,
   getConversationMessages,
+  getGeospatialIntegrations,
   getInvestigation,
+  getJobStatus,
+  getModelRegistry,
   listConversations,
   listInvestigations,
   logoutAccount,
   streamConversationMessage,
+  submitInvestigationJob,
   updateConversation,
-  uploadInvestigationFiles,
 } from "@/lib/api";
 import DossierViewer from "@/components/DossierViewer";
-import { ChronologyTimeline, FinancialChart, RiskHeatmapChart } from "@/components/AnalyticsCharts";
-
-const OwnershipGraph3D = dynamic(() => import("@/components/OwnershipGraph3D"), { ssr: false });
+import PropertyGeoMap from "@/components/PropertyGeoMap";
 
 const ALL_MODES: AnswerMode[] = [
   "Combined Intelligence Mode",
@@ -73,11 +77,12 @@ const ALL_LANGS = [
   "മലയാളം (Malayalam)",
 ];
 
+type NavView = "investigate" | "reports" | "library" | "legit-ai" | "security";
+
 export default function WorkspacePage() {
   const router = useRouter();
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [isLight, setIsLight] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [activeView, setActiveView] = useState<NavView>("investigate");
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConv, setActiveConv] = useState<Conversation | null>(null);
@@ -88,9 +93,14 @@ export default function WorkspacePage() {
 
   const [investigations, setInvestigations] = useState<InvestigationRecord[]>([]);
   const [activeInv, setActiveInv] = useState<InvestigationRecord | null>(null);
-  const [showDossier, setShowDossier] = useState(false);
+  const [activeJob, setActiveJob] = useState<InvestigationJob | null>(null);
+
+  const [models, setModels] = useState<ModelRegistryItem[]>([]);
+  const [portals, setPortals] = useState<GovernmentPortalRecord[]>([]);
 
   const [input, setInput] = useState("");
+  const [overrideLat, setOverrideLat] = useState("");
+  const [overrideLon, setOverrideLon] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [streamingDelta, setStreamingDelta] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -105,16 +115,17 @@ export default function WorkspacePage() {
   const endRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", !isLight);
-  }, [isLight]);
-
-  useEffect(() => {
     const sess = getAuthSession();
     if (!sess.token || !sess.user) {
       router.replace("/auth");
       return;
     }
     setUser(sess.user);
+    const params = new URLSearchParams(window.location.search);
+    const v = params.get("view") as NavView | null;
+    if (v && ["investigate", "reports", "library", "legit-ai", "security"].includes(v)) {
+      setActiveView(v);
+    }
     bootstrapWorkspace();
   }, [router]);
 
@@ -128,12 +139,14 @@ export default function WorkspacePage() {
       setInvestigations(invs);
       let cur = convs[0];
       if (!cur) {
-        cur = await createConversation({ title: "New Investigation Chat" });
+        cur = await createConversation({ title: "Property Investigation Thread" });
         setConversations([cur]);
       } else {
         setConversations(convs);
       }
       await selectConversation(cur.id, invs);
+      getModelRegistry().then(setModels).catch(() => {});
+      getGeospatialIntegrations().then(setPortals).catch(() => {});
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Session error";
       if (msg.includes("401")) {
@@ -153,14 +166,15 @@ export default function WorkspacePage() {
     if (pinId) {
       const full = await getInvestigation(pinId);
       setActiveInv(full);
-    } else if ((invList || investigations).length > 0) {
-      setActiveInv(null);
+    } else if ((invList || investigations).length > 0 && !activeInv) {
+      const full = await getInvestigation((invList || investigations)[0].investigation_id);
+      setActiveInv(full);
     }
   }
 
   async function handleNewChat() {
     const conv = await createConversation({
-      title: "New Investigation Chat",
+      title: "Property Investigation Thread",
       answer_mode: activeConv?.answer_mode || "Combined Intelligence Mode",
       language: activeConv?.language || "English",
     });
@@ -168,7 +182,6 @@ export default function WorkspacePage() {
     setConversations(list);
     setActiveConv(conv);
     setMessages([]);
-    setShowDossier(false);
   }
 
   async function handleRenameSubmit(convId: string) {
@@ -184,11 +197,69 @@ export default function WorkspacePage() {
     const list = await listConversations(convSearch);
     setConversations(list);
     if (activeConv?.id === convId) {
-      if (list[0]) {
-        await selectConversation(list[0].id);
-      } else {
-        await handleNewChat();
+      if (list[0]) await selectConversation(list[0].id);
+      else await handleNewChat();
+    }
+  }
+
+  async function handleUploadFiles(fileList: FileList | File[]) {
+    const arr = Array.from(fileList);
+    if (!arr.length || !activeConv) return;
+    setUploading(true);
+    setStatusError("");
+    try {
+      const latNum = overrideLat.trim() ? Number(overrideLat.trim()) : undefined;
+      const lonNum = overrideLon.trim() ? Number(overrideLon.trim()) : undefined;
+      const job = await submitInvestigationJob(
+        arr,
+        activeConv.language,
+        activeConv.id,
+        Number.isFinite(latNum) ? latNum : undefined,
+        Number.isFinite(lonNum) ? lonNum : undefined
+      );
+      setActiveJob(job);
+
+      // Poll durable background job until complete
+      let current = job;
+      for (let i = 0; i < 45; i++) {
+        if (current.status === "COMPLETED" || current.status === "FAILED") break;
+        await new Promise((r) => setTimeout(r, 800));
+        current = await getJobStatus(job.id);
+        setActiveJob(current);
       }
+      if (current.status === "FAILED") {
+        throw new Error(current.error_message || "Background investigation failed.");
+      }
+      if (current.investigation_id) {
+        const inv = await getInvestigation(current.investigation_id);
+        setActiveInv(inv);
+        setInvestigations(await listInvestigations());
+        setActiveView("reports");
+      }
+    } catch (e) {
+      setStatusError(e instanceof Error ? e.message : "Upload & background job failed.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleRunCase(kind: "sample" | "green_meadows" | "lakeview_enclave") {
+    if (!activeConv) return;
+    setUploading(true);
+    setStatusError("");
+    try {
+      const inv =
+        kind === "sample"
+          ? await createSampleInvestigation(activeConv.language, activeConv.id)
+          : await createSyntheticCaseInvestigation(kind, activeConv.language, activeConv.id);
+      setActiveInv(inv);
+      setInvestigations(await listInvestigations());
+      setActiveConv(await updateConversation(activeConv.id, { pinned_investigation_id: inv.investigation_id }));
+      setActiveView("reports");
+    } catch (e) {
+      setStatusError(e instanceof Error ? e.message : "Case execution failed.");
+    } finally {
+      setUploading(false);
     }
   }
 
@@ -200,13 +271,7 @@ export default function WorkspacePage() {
     if (editingMsgId) {
       setStreaming(true);
       try {
-        await editAndRegenerateMessage(
-          activeConv.id,
-          editingMsgId,
-          q,
-          activeConv.answer_mode,
-          activeConv.language
-        );
+        await editAndRegenerateMessage(activeConv.id, editingMsgId, q, activeConv.answer_mode, activeConv.language);
         setEditingMsgId(null);
         setInput("");
         await selectConversation(activeConv.id);
@@ -260,56 +325,12 @@ export default function WorkspacePage() {
       setConversations(await listConversations(convSearch));
     } catch (e) {
       if ((e as Error).name !== "AbortError") {
-        setStatusError(e instanceof Error ? e.message : "Streaming failed");
+        setStatusError(e instanceof Error ? e.message : "LEGIT AI error.");
       }
     } finally {
       setStreaming(false);
       setStreamingDelta("");
       abortRef.current = null;
-    }
-  }
-
-  async function handleFilesUpload(fileList: FileList | null) {
-    if (!fileList || !fileList.length || !activeConv) return;
-    setUploading(true);
-    setStatusError("");
-    try {
-      const inv = await uploadInvestigationFiles(
-        Array.from(fileList),
-        activeConv.language,
-        activeConv.id
-      );
-      setActiveInv(inv);
-      setShowDossier(true);
-      setInvestigations(await listInvestigations());
-      setActiveConv(await updateConversation(activeConv.id, { pinned_investigation_id: inv.investigation_id }));
-      await handleSendPrompt(
-        `Summarize the investigation and key risks for ${inv.title} (${inv.investigation_id}).`
-      );
-    } catch (e) {
-      setStatusError(e instanceof Error ? e.message : "Upload & analysis failed.");
-    } finally {
-      setUploading(false);
-    }
-  }
-
-  async function handleSampleDeed() {
-    if (!activeConv) return;
-    setUploading(true);
-    setStatusError("");
-    try {
-      const inv = await createSampleInvestigation(activeConv.language, activeConv.id);
-      setActiveInv(inv);
-      setShowDossier(true);
-      setInvestigations(await listInvestigations());
-      setActiveConv(await updateConversation(activeConv.id, { pinned_investigation_id: inv.investigation_id }));
-      await handleSendPrompt(
-        `Generate a complete evidence summary and highlight extracted events and missing documents for ${inv.investigation_id}.`
-      );
-    } catch (e) {
-      setStatusError(e instanceof Error ? e.message : "Sample run failed.");
-    } finally {
-      setUploading(false);
     }
   }
 
@@ -320,14 +341,12 @@ export default function WorkspacePage() {
         onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
         onend: () => void;
         start: () => void;
-        stop: () => void;
       };
       webkitSpeechRecognition?: new () => {
         lang: string;
         onresult: (ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
         onend: () => void;
         start: () => void;
-        stop: () => void;
       };
     };
     const Rec = Win.SpeechRecognition || Win.webkitSpeechRecognition;
@@ -335,569 +354,660 @@ export default function WorkspacePage() {
       setStatusError("Voice input is not supported in this browser environment.");
       return;
     }
-    if (listening) {
-      setListening(false);
-      return;
-    }
     const rec = new Rec();
     rec.lang = "en-IN";
     rec.onresult = (ev) => {
-      const transcript = ev.results?.[0]?.[0]?.transcript || "";
-      if (transcript) setInput((prev) => (prev ? `${prev} ${transcript}` : transcript));
+      const t = ev.results?.[0]?.[0]?.transcript || "";
+      if (t) setInput((p) => (p ? `${p} ${t}` : t));
     };
     rec.onend = () => setListening(false);
     setListening(true);
     rec.start();
   }
 
-  function exportAnswerMarkdown(m: ConversationMessage) {
-    const blob = new Blob([m.content], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `legit_ai_response_${m.id}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
   if (!user) return null;
 
   return (
-    <div
-      className="flex h-screen overflow-hidden bg-slate-50 dark:bg-navy-950 text-slate-900 dark:text-slate-100"
-      onDragOver={(e) => {
-        e.preventDefault();
-        setDragOver(true);
-      }}
-      onDragLeave={() => setDragOver(false)}
-      onDrop={(e) => {
-        e.preventDefault();
-        setDragOver(false);
-        handleFilesUpload(e.dataTransfer.files);
-      }}
-    >
-      {/* Drag Overlay */}
-      {dragOver && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/80 backdrop-blur-sm border-4 border-dashed border-amber-400">
-          <div className="text-center space-y-2">
-            <UploadCloud className="mx-auto h-12 w-12 text-amber-400" />
-            <p className="text-lg font-bold text-white">Drop Property PDF, DOCX, or Image to Analyse</p>
+    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
+      {/* Unified Institutional Product Navigation (6 Canonical Items + Sign Out) */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white no-print">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-amber-700/40 bg-amber-50 text-amber-800 font-bold serif-heading">
+              P
+            </div>
+            <div>
+              <div className="text-sm font-bold text-slate-900 serif-heading">PROPERTY-MATE ENTERPRISE</div>
+              <div className="text-[10px] uppercase tracking-widest text-slate-500">
+                {user.full_name} · {user.role_label}
+              </div>
+            </div>
           </div>
-        </div>
-      )}
 
-      {/* Left Persistent Conversations & Investigations Rail */}
-      {sidebarOpen && (
-        <aside className="w-72 shrink-0 flex flex-col border-r border-slate-200 dark:border-amber-500/20 bg-white dark:bg-navy-900">
-          <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-3">
-            <div className="flex items-center justify-between">
-              <Link href="/" className="font-bold tracking-wider text-amber-600 dark:text-amber-300 text-sm">
-                LEGIT AI · PROPERTY-MATE
-              </Link>
+          <nav className="flex flex-wrap items-center gap-1.5 text-xs font-semibold">
+            <Link href="/" className="rounded-lg px-3 py-1.5 text-slate-600 hover:bg-slate-100">
+              Home
+            </Link>
+            {(
+              [
+                { id: "investigate", label: "Investigate Property" },
+                { id: "reports", label: "Intelligence Reports" },
+                { id: "library", label: "Document Library" },
+                { id: "legit-ai", label: "LEGIT AI" },
+                { id: "security", label: "Security & Account" },
+              ] as { id: NavView; label: string }[]
+            ).map((nav) => (
               <button
-                onClick={handleNewChat}
-                className="inline-flex items-center gap-1 rounded-lg bg-amber-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-amber-700"
-              >
-                <Plus className="h-3.5 w-3.5" /> New
-              </button>
-            </div>
-            <div className="relative">
-              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
-              <input
-                value={convSearch}
-                onChange={async (e) => {
-                  setConvSearch(e.target.value);
-                  setConversations(await listConversations(e.target.value));
-                }}
-                placeholder="Search conversations..."
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-navy-950 pl-8 pr-2.5 py-1.5 text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-2 space-y-1">
-            <p className="px-2 pt-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">
-              Conversations
-            </p>
-            {conversations.map((c) => (
-              <div
-                key={c.id}
-                className={`group flex items-center justify-between rounded-lg px-2.5 py-2 text-xs cursor-pointer ${
-                  activeConv?.id === c.id
-                    ? "bg-amber-500/15 text-amber-800 dark:text-amber-200 font-semibold"
-                    : "hover:bg-slate-100 dark:hover:bg-slate-800/70"
+                key={nav.id}
+                onClick={() => setActiveView(nav.id)}
+                className={`rounded-lg px-3 py-1.5 transition ${
+                  activeView === nav.id
+                    ? "bg-amber-50 border border-amber-700/40 text-amber-900 font-bold"
+                    : "text-slate-700 hover:bg-slate-100"
                 }`}
-                onClick={() => selectConversation(c.id)}
               >
-                {renamingId === c.id ? (
-                  <input
-                    autoFocus
-                    value={renameText}
-                    onClick={(e) => e.stopPropagation()}
-                    onChange={(e) => setRenameText(e.target.value)}
-                    onBlur={() => handleRenameSubmit(c.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleRenameSubmit(c.id);
-                    }}
-                    className="w-full rounded border border-amber-500 bg-white dark:bg-navy-950 px-1.5 py-0.5 text-xs"
-                  />
-                ) : (
-                  <span className="truncate flex-1">{c.title}</span>
-                )}
-                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100">
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setRenamingId(c.id);
-                      setRenameText(c.title);
-                    }}
-                    aria-label="Rename conversation"
-                    className="p-1 hover:text-amber-500"
-                  >
-                    <Edit3 className="h-3 w-3" />
-                  </button>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleDeleteConv(c.id);
-                    }}
-                    aria-label="Delete conversation"
-                    className="p-1 hover:text-red-500"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              </div>
+                {nav.label}
+              </button>
             ))}
+            <button
+              onClick={async () => {
+                await logoutAccount();
+                router.replace("/auth");
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-red-50 hover:text-red-700"
+            >
+              <LogOut className="h-3.5 w-3.5" /> Sign Out
+            </button>
+          </nav>
+        </div>
+      </header>
 
-            <div className="pt-4">
-              <div className="flex items-center justify-between px-2 pb-1">
-                <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                  Investigations ({investigations.length})
-                </span>
-                <button
-                  onClick={handleSampleDeed}
-                  disabled={uploading}
-                  className="text-[11px] font-bold text-amber-600 dark:text-amber-300 hover:underline"
-                >
-                  + Sample Deed
-                </button>
-              </div>
-              {investigations.map((inv) => (
-                <div
-                  key={inv.investigation_id}
-                  onClick={async () => {
-                    const full = await getInvestigation(inv.investigation_id);
-                    setActiveInv(full);
-                    setShowDossier(true);
-                    if (activeConv) {
-                      await updateConversation(activeConv.id, {
-                        pinned_investigation_id: inv.investigation_id,
-                      });
-                    }
-                  }}
-                  className={`group flex items-center justify-between rounded-lg px-2.5 py-2 text-xs cursor-pointer ${
-                    activeInv?.investigation_id === inv.investigation_id
-                      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold"
-                      : "hover:bg-slate-100 dark:hover:bg-slate-800/70"
-                  }`}
-                >
-                  <div className="truncate flex-1">
-                    <div className="truncate">{inv.title}</div>
-                    <div className="text-[10px] opacity-70">{inv.investigation_id}</div>
-                  </div>
-                  <button
-                    onClick={async (e) => {
-                      e.stopPropagation();
-                      await deleteInvestigation(inv.investigation_id);
-                      if (activeInv?.investigation_id === inv.investigation_id) {
-                        setActiveInv(null);
-                        setShowDossier(false);
-                      }
-                      setInvestigations(await listInvestigations());
-                    }}
-                    aria-label="Delete investigation"
-                    className="opacity-0 group-hover:opacity-100 p-1 hover:text-red-500"
-                  >
-                    <Trash2 className="h-3 w-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
+      <div className="mx-auto w-full max-w-7xl flex-1 px-4 sm:px-6 py-6 space-y-5">
+        {statusError && (
+          <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-900">
+            <span>{statusError}</span>
+            <button onClick={() => setStatusError("")} className="font-bold">✕</button>
           </div>
+        )}
 
-          <div className="p-3 border-t border-slate-200 dark:border-slate-800 text-xs space-y-2">
-            <label className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-300">
-              <span>Allow Cloud AI</span>
+        {/* VIEW 1: INVESTIGATE PROPERTY */}
+        {activeView === "investigate" && (
+          <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver(true);
+              }}
+              onDragLeave={() => setDragOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDragOver(false);
+                if (e.dataTransfer.files?.length) handleUploadFiles(e.dataTransfer.files);
+              }}
+              className={`rounded-2xl border-2 border-dashed p-8 text-center transition ${
+                dragOver ? "border-amber-700 bg-amber-50/70" : "border-slate-300 bg-white"
+              }`}
+            >
+              <UploadCloud className="h-10 w-10 mx-auto text-amber-700" />
+              <h1 className="mt-3 text-2xl font-bold text-slate-900 serif-heading">
+                Investigate Property Documents
+              </h1>
+              <p className="mt-2 text-xs text-slate-600 max-w-xl mx-auto">
+                Drag &amp; drop Sale Deeds, Mother Deeds, Encumbrance Certificates, RTC / Pahani, Khata,
+                Tax Receipts, or Layout Plans (PDF, DOCX, JPG, PNG, TIFF). Malware checks run automatically.
+              </p>
+
+              <div className="mt-5 mx-auto max-w-md grid grid-cols-2 gap-3 text-left">
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-600">Optional Latitude Override</label>
+                  <input
+                    value={overrideLat}
+                    onChange={(e) => setOverrideLat(e.target.value)}
+                    placeholder="e.g. 12.9712"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-[11px] font-semibold text-slate-600">Optional Longitude Override</label>
+                  <input
+                    value={overrideLon}
+                    onChange={(e) => setOverrideLon(e.target.value)}
+                    placeholder="e.g. 77.6495"
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
+                  />
+                </div>
+              </div>
+
               <input
-                type="checkbox"
-                checked={Boolean(activeConv?.external_ai_consent)}
-                onChange={async (e) => {
-                  if (!activeConv) return;
-                  const upd = await updateConversation(activeConv.id, {
-                    external_ai_consent: e.target.checked,
-                  });
-                  setActiveConv(upd);
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept=".pdf,.docx,.png,.jpg,.jpeg,.tif,.tiff"
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files?.length) handleUploadFiles(e.target.files);
+                  e.target.value = "";
                 }}
               />
-            </label>
-            <div className="flex items-center justify-between">
-              <div className="truncate">
-                <div className="font-bold">{user.full_name}</div>
-                <div className="text-[10px] text-slate-500">{user.role_label}</div>
-              </div>
-              <button
-                onClick={async () => {
-                  await logoutAccount();
-                  router.replace("/auth");
-                }}
-                className="rounded-lg border border-slate-300 dark:border-slate-700 p-1.5 hover:text-red-500"
-                title="Sign out & clear temporary files"
-              >
-                <LogOut className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-        </aside>
-      )}
 
-      {/* Main Conversational & Intelligence Canvas */}
-      <main className="flex-1 flex flex-col min-w-0">
-        {/* Top Controls Header */}
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-amber-500/20 bg-white/90 dark:bg-navy-900/90 px-4 py-2.5">
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setSidebarOpen((v) => !v)}
-              className="rounded-lg border border-slate-200 dark:border-slate-700 p-1.5"
-              aria-label="Toggle sidebar"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-            <select
-              value={activeConv?.answer_mode || "Combined Intelligence Mode"}
-              onChange={async (e) => {
-                if (!activeConv) return;
-                const upd = await updateConversation(activeConv.id, {
-                  answer_mode: e.target.value as AnswerMode,
-                });
-                setActiveConv(upd);
-              }}
-              aria-label="Answer mode"
-              className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-800 dark:text-amber-200"
-            >
-              {ALL_MODES.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-            <select
-              value={activeConv?.language || "English"}
-              onChange={async (e) => {
-                if (!activeConv) return;
-                const upd = await updateConversation(activeConv.id, { language: e.target.value });
-                setActiveConv(upd);
-              }}
-              aria-label="Output language"
-              className="rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-navy-950 px-2.5 py-1 text-xs font-semibold"
-            >
-              {ALL_LANGS.map((l) => (
-                <option key={l} value={l}>
-                  {l}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="flex items-center gap-2 text-xs">
-            <span className="hidden sm:inline-flex items-center gap-1 rounded-full border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px]">
-              <Shield className="h-3 w-3 text-emerald-500" />
-              {activeConv?.external_ai_consent ? "Cloud Permitted" : "Local Isolated"}
-            </span>
-            {activeInv && (
-              <button
-                onClick={() => setShowDossier((v) => !v)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white"
-              >
-                <FileCheck2 className="h-3.5 w-3.5" />
-                {showDossier ? "Hide 27-Section Dossier" : "Open 27-Section Dossier"}
-              </button>
-            )}
-            <button
-              onClick={() => setIsLight((v) => !v)}
-              className="rounded-lg border border-slate-200 dark:border-slate-700 p-1.5"
-              aria-label="Toggle theme"
-            >
-              {isLight ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-            </button>
-          </div>
-        </header>
-
-        {/* Conversation Body + Optional Inline 27-Section Dossier */}
-        <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-5 space-y-5">
-          {showDossier && activeInv && (
-            <DossierViewer investigation={activeInv} onClose={() => setShowDossier(false)} />
-          )}
-
-          {messages.length === 0 && !streamingDelta && (
-            <div className="mx-auto max-w-2xl text-center py-10 space-y-4">
-              <h2 className="text-2xl font-bold text-slate-900 dark:text-amber-200">
-                LEGIT AI Investigation Workspace
-              </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-300">
-                Upload PDFs, DOCX, or scanned deeds here — or ask any general, statutory, or financial question.
-              </p>
-              <div className="flex flex-wrap justify-center gap-2">
+              <div className="mt-6 flex flex-wrap justify-center gap-2.5">
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white"
+                  disabled={uploading}
+                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
                 >
-                  <UploadCloud className="h-4 w-4" /> Upload Property Documents
+                  <UploadCloud className="h-4 w-4" /> Select &amp; Run Investigation
                 </button>
                 <button
-                  onClick={handleSampleDeed}
+                  onClick={() => handleRunCase("sample")}
                   disabled={uploading}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-amber-500/35 px-4 py-2 text-xs font-bold"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-100"
                 >
-                  <FilePlus2 className="h-4 w-4" /> Analyse Sample Sale Deed
+                  <FilePlus2 className="h-4 w-4 text-amber-700" /> Sample Sale Deed
                 </button>
               </div>
-            </div>
-          )}
 
-          {messages.map((m, idx) => (
-            <div
-              key={m.id}
-              className={`mx-auto max-w-4xl rounded-2xl border p-4 sm:p-5 ${
-                m.role === "user"
-                  ? "border-amber-500/30 bg-amber-500/10"
-                  : "border-slate-200 dark:border-slate-800 bg-white dark:bg-navy-900/90"
-              }`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-slate-200/70 dark:border-slate-800 text-[11px]">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                    {m.role === "user" ? user.full_name : "LEGIT AI"}
-                  </span>
-                  {m.answer_mode && (
-                    <span className="rounded-full bg-slate-100 dark:bg-navy-950 px-2 py-0.5 text-[10px]">
-                      {m.answer_mode}
-                    </span>
-                  )}
-                  {m.role === "assistant" && (
-                    <span className="text-slate-500 dark:text-slate-400">
-                      Confidence: <strong>{Math.round((m.confidence || 0) * 100)}%</strong> · Coverage:{" "}
-                      <strong>{Math.round((m.evidence_coverage || 0) * 100)}%</strong>
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-center gap-1.5">
-                  {m.role === "user" ? (
-                    <button
-                      onClick={() => {
-                        setEditingMsgId(m.id);
-                        setInput(m.content);
-                      }}
-                      className="inline-flex items-center gap-1 rounded px-2 py-0.5 hover:bg-slate-200 dark:hover:bg-slate-800"
-                    >
-                      <Edit3 className="h-3 w-3" /> Edit
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        onClick={() => {
-                          navigator.clipboard?.writeText(m.content);
-                          setCopiedId(m.id);
-                          setTimeout(() => setCopiedId(null), 1500);
-                        }}
-                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 hover:bg-slate-200 dark:hover:bg-slate-800"
-                      >
-                        <Copy className="h-3 w-3" /> {copiedId === m.id ? "Copied" : "Copy"}
-                      </button>
-                      <button
-                        onClick={() => exportAnswerMarkdown(m)}
-                        className="inline-flex items-center gap-1 rounded px-2 py-0.5 hover:bg-slate-200 dark:hover:bg-slate-800"
-                      >
-                        <Download className="h-3 w-3" /> Export
-                      </button>
-                      {idx > 0 && messages[idx - 1]?.role === "user" && (
-                        <button
-                          onClick={() => handleSendPrompt(messages[idx - 1].content)}
-                          className="inline-flex items-center gap-1 rounded px-2 py-0.5 hover:bg-slate-200 dark:hover:bg-slate-800"
-                        >
-                          <RefreshCw className="h-3 w-3" /> Regenerate
-                        </button>
-                      )}
-                    </>
-                  )}
-                </div>
-              </div>
-
-              <div className="prose prose-sm dark:prose-invert max-w-none legal-prose">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
-              </div>
-
-              {m.warnings?.length > 0 && (
-                <div className="mt-3 space-y-1.5">
-                  {m.warnings.map((w, wi) => (
-                    <div
-                      key={wi}
-                      className="flex items-start gap-2 rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200"
-                    >
-                      <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
-                      <span>{w}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {m.citations?.length > 0 && (
-                <details className="mt-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950/70 p-3 text-xs">
-                  <summary className="cursor-pointer font-bold text-amber-700 dark:text-amber-300">
-                    Evidence Citations ({m.citations.length} source passages)
-                  </summary>
-                  <div className="mt-2 space-y-2">
-                    {m.citations.map((c, ci) => (
-                      <div key={ci} className="border-t border-slate-200 dark:border-slate-800 pt-2">
-                        <div className="font-semibold">
-                          {c.evidence_id} · {c.document_title} (Page {c.page_number})
-                        </div>
-                        <p className="mt-1 font-mono text-[11px] opacity-85">{c.exact_passage}</p>
-                      </div>
-                    ))}
+              {activeJob && (
+                <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-3 text-left text-xs">
+                  <div className="flex justify-between font-semibold text-slate-800">
+                    <span>Job {activeJob.id} · {activeJob.status}</span>
+                    <span>{activeJob.progress_pct}%</span>
                   </div>
-                </details>
-              )}
-
-              {m.visual_payload?.ownership_graph && (
-                <div className="mt-4">
-                  <OwnershipGraph3D
-                    nodes={m.visual_payload.ownership_graph.nodes}
-                    edges={m.visual_payload.ownership_graph.edges}
-                    isLight={isLight}
-                  />
-                </div>
-              )}
-
-              {m.visual_payload?.risk_heatmap && m.visual_payload.risk_heatmap.length > 0 && (
-                <div className="mt-4">
-                  <RiskHeatmapChart items={m.visual_payload.risk_heatmap} />
-                </div>
-              )}
-
-              {m.visual_payload?.chronology_timeline && m.visual_payload.chronology_timeline.length > 0 && (
-                <div className="mt-4">
-                  <ChronologyTimeline events={m.visual_payload.chronology_timeline} />
-                </div>
-              )}
-
-              {m.visual_payload?.financial_breakdown && (
-                <div className="mt-4">
-                  <FinancialChart
-                    title={m.visual_payload.financial_breakdown.title}
-                    series={m.visual_payload.financial_breakdown.series}
-                  />
-                </div>
-              )}
-
-              {m.follow_ups?.length > 0 && idx === messages.length - 1 && (
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {m.follow_ups.map((fup, fi) => (
-                    <button
-                      key={fi}
-                      onClick={() => handleSendPrompt(fup)}
-                      className="rounded-lg border border-slate-200 dark:border-amber-500/25 bg-slate-50 dark:bg-navy-950 px-3 py-1 text-xs hover:border-amber-500"
-                    >
-                      {fup}
-                    </button>
-                  ))}
+                  <div className="mt-1 text-slate-600">{activeJob.stage_label}</div>
                 </div>
               )}
             </div>
-          ))}
 
-          {streamingDelta && (
-            <div className="mx-auto max-w-4xl rounded-2xl border border-amber-500/30 bg-white dark:bg-navy-900 p-4 text-sm legal-prose">
-              <ReactMarkdown remarkPlugins={[remarkGfm]}>{streamingDelta}</ReactMarkdown>
+            {/* Synthetic Test Case Testing Lab (Part 8) */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4 shadow-sm">
+              <div className="text-xs font-bold uppercase tracking-widest text-amber-800">
+                Sample Document Testing Lab
+              </div>
+              <h2 className="text-xl font-bold text-slate-900 serif-heading">
+                Benchmark Synthetic Cases
+              </h2>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Evaluate the full NLP, Temporal Contradiction, Geospatial Screening, and Suitability Engine on permanently structured synthetic test cases.
+              </p>
+
+              <div className="space-y-3">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-4 space-y-2">
+                  <div className="text-xs font-bold text-emerald-900">CASE A · GREEN MEADOWS (Ideal Documentary Bundle)</div>
+                  <p className="text-[11px] text-emerald-800">
+                    14 internally consistent synthetic PDFs: Mother Deed (1991), Sale Deed (2025), 34-yr Nil EC, RTC, Mutation, A-Khata, Tax Receipts, DC Conversion, Layout Plan &amp; Survey Sketch.
+                  </p>
+                  <button
+                    onClick={() => handleRunCase("green_meadows")}
+                    disabled={uploading}
+                    className="rounded-lg bg-emerald-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800"
+                  >
+                    Run Green Meadows Case
+                  </button>
+                </div>
+
+                <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 space-y-2">
+                  <div className="text-xs font-bold text-red-900">CASE B · LAKEVIEW ENCLAVE (High-Risk Defective Bundle)</div>
+                  <p className="text-[11px] text-red-800">
+                    Planted defects: missing Mother Deed, impossible date sequence, 3 seller discrepancies, unreleased mortgage, B-Khata, conflicting surveys, boundary discrepancy &amp; drain proximity.
+                  </p>
+                  <button
+                    onClick={() => handleRunCase("lakeview_enclave")}
+                    disabled={uploading}
+                    className="rounded-lg bg-red-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-red-800"
+                  >
+                    Run Lakeview Enclave Case
+                  </button>
+                </div>
+              </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {statusError && (
-            <div className="mx-auto max-w-4xl rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-300">
-              {statusError}
-            </div>
-          )}
-          <div ref={endRef} />
-        </div>
-
-        {/* Prompt Input Dock */}
-        <div className="border-t border-slate-200 dark:border-amber-500/20 bg-white dark:bg-navy-900 px-4 py-3">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSendPrompt();
-            }}
-            className="mx-auto max-w-4xl flex items-center gap-2"
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              accept=".pdf,.docx,.jpg,.jpeg,.png,.tif,.tiff"
-              className="hidden"
-              onChange={(e) => handleFilesUpload(e.target.files)}
-            />
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={uploading}
-              title="Attach property documents (PDF, DOCX, Images)"
-              className="rounded-xl border border-slate-300 dark:border-slate-700 p-2.5 hover:border-amber-500"
-            >
-              <UploadCloud className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={toggleVoiceInput}
-              title="Voice input"
-              className={`rounded-xl border p-2.5 ${
-                listening
-                  ? "border-red-500 text-red-500"
-                  : "border-slate-300 dark:border-slate-700"
-              }`}
-            >
-              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
-            </button>
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={
-                editingMsgId
-                  ? "Editing prompt — press Send to regenerate from this turn..."
-                  : "Ask LEGIT AI or drop property documents anywhere..."
-              }
-              className="flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-navy-950 px-4 py-2.5 text-sm"
-            />
-            {streaming ? (
-              <button
-                type="button"
-                onClick={() => abortRef.current?.abort()}
-                className="inline-flex items-center gap-1 rounded-xl bg-red-600 px-4 py-2.5 text-xs font-bold text-white"
-              >
-                <Square className="h-3.5 w-3.5" /> Stop
-              </button>
+        {/* VIEW 2: INTELLIGENCE REPORTS (10 SECTIONS) */}
+        {activeView === "reports" && (
+          <div className="space-y-4">
+            {activeInv ? (
+              <DossierViewer investigation={activeInv} />
             ) : (
-              <button
-                type="submit"
-                disabled={uploading}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-amber-700"
-              >
-                <Send className="h-3.5 w-3.5" /> {uploading ? "Analysing..." : "Send"}
-              </button>
+              <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center space-y-3">
+                <FileCheck2 className="h-9 w-9 mx-auto text-amber-700" />
+                <h2 className="text-xl font-bold text-slate-900 serif-heading">No Active Intelligence Report Selected</h2>
+                <p className="text-xs text-slate-600">
+                  Upload property records or select an existing investigation from the Document Library.
+                </p>
+                <button
+                  onClick={() => setActiveView("investigate")}
+                  className="rounded-xl bg-slate-900 px-5 py-2 text-xs font-bold text-white"
+                >
+                  Go to Investigate Property
+                </button>
+              </div>
             )}
-          </form>
-        </div>
-      </main>
+          </div>
+        )}
+
+        {/* VIEW 3: DOCUMENT LIBRARY */}
+        {activeView === "library" && (
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
+              <div>
+                <h2 className="text-xl font-bold text-slate-900 serif-heading flex items-center gap-2">
+                  <FolderOpen className="h-5 w-5 text-amber-700" /> Tenant Document Library &amp; Investigations
+                </h2>
+                <p className="text-xs text-slate-600">
+                  Isolated exclusively to authenticated user <strong>{user.username}</strong>.
+                </p>
+              </div>
+              <button
+                onClick={() => setActiveView("investigate")}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white"
+              >
+                + New Investigation
+              </button>
+            </div>
+
+            {investigations.length === 0 ? (
+              <p className="text-xs text-slate-500 py-8 text-center">No investigations stored for your account yet.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-left text-xs">
+                  <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">Investigation ID</th>
+                      <th className="px-3 py-2 font-semibold">Documents</th>
+                      <th className="px-3 py-2 font-semibold">Property Classification</th>
+                      <th className="px-3 py-2 font-semibold">Recommendation / Outcome</th>
+                      <th className="px-3 py-2 font-semibold">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {investigations.map((inv) => (
+                      <tr key={inv.investigation_id} className="hover:bg-slate-50">
+                        <td className="px-3 py-2.5 font-mono font-bold text-amber-800">{inv.investigation_id}</td>
+                        <td className="px-3 py-2.5 font-medium text-slate-900">{inv.title}</td>
+                        <td className="px-3 py-2.5 text-slate-700">{inv.property_classification}</td>
+                        <td className="px-3 py-2.5 text-slate-700">
+                          {String(inv.summary?.recommendation || inv.outcome)}
+                        </td>
+                        <td className="px-3 py-2.5 flex items-center gap-2">
+                          <button
+                            onClick={async () => {
+                              const full = await getInvestigation(inv.investigation_id);
+                              setActiveInv(full);
+                              setActiveView("reports");
+                            }}
+                            className="rounded bg-amber-50 border border-amber-700/30 px-2.5 py-1 font-semibold text-amber-900"
+                          >
+                            Open Report
+                          </button>
+                          <button
+                            onClick={async () => {
+                              await deleteInvestigation(inv.investigation_id);
+                              if (activeInv?.investigation_id === inv.investigation_id) setActiveInv(null);
+                              setInvestigations(await listInvestigations());
+                            }}
+                            className="rounded p-1 text-slate-500 hover:text-red-700"
+                            aria-label="Delete investigation"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* VIEW 4: LEGIT AI CONVERSATIONAL INTELLIGENCE */}
+        {activeView === "legit-ai" && (
+          <div className="grid gap-5 lg:grid-cols-[270px_1fr]">
+            <aside className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-3 h-fit">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-700">Conversations</span>
+                <button
+                  onClick={handleNewChat}
+                  className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-bold text-white"
+                >
+                  <Plus className="h-3.5 w-3.5" /> New
+                </button>
+              </div>
+              <div className="relative">
+                <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+                <input
+                  value={convSearch}
+                  onChange={async (e) => {
+                    setConvSearch(e.target.value);
+                    setConversations(await listConversations(e.target.value));
+                  }}
+                  placeholder="Search threads..."
+                  className="w-full rounded-lg border border-slate-300 pl-8 pr-2 py-1 text-xs"
+                />
+              </div>
+              <div className="space-y-1 max-h-96 overflow-y-auto">
+                {conversations.map((c) => (
+                  <div
+                    key={c.id}
+                    onClick={() => selectConversation(c.id)}
+                    className={`group flex items-center justify-between rounded-lg px-2.5 py-2 text-xs cursor-pointer ${
+                      activeConv?.id === c.id ? "bg-amber-50 border border-amber-700/30 font-bold" : "hover:bg-slate-50"
+                    }`}
+                  >
+                    {renamingId === c.id ? (
+                      <input
+                        autoFocus
+                        value={renameText}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => setRenameText(e.target.value)}
+                        onBlur={() => handleRenameSubmit(c.id)}
+                        onKeyDown={(e) => e.key === "Enter" && handleRenameSubmit(c.id)}
+                        className="w-full rounded border border-amber-700 px-1.5 py-0.5 text-xs"
+                      />
+                    ) : (
+                      <span className="truncate flex-1">{c.title}</span>
+                    )}
+                    <div className="flex gap-1 opacity-0 group-hover:opacity-100">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setRenamingId(c.id);
+                          setRenameText(c.title);
+                        }}
+                        aria-label="Rename conversation"
+                      >
+                        <Edit3 className="h-3 w-3 text-slate-500" />
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteConv(c.id);
+                        }}
+                        aria-label="Delete conversation"
+                      >
+                        <Trash2 className="h-3 w-3 text-slate-500 hover:text-red-700" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </aside>
+
+            <section className="rounded-2xl border border-slate-200 bg-white flex flex-col min-h-[560px]">
+              <div className="border-b border-slate-200 p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={activeConv?.answer_mode || "Combined Intelligence Mode"}
+                    onChange={async (e) => {
+                      if (!activeConv) return;
+                      setActiveConv(await updateConversation(activeConv.id, { answer_mode: e.target.value as AnswerMode }));
+                    }}
+                    className="rounded-lg border border-amber-700/40 bg-amber-50 px-2.5 py-1 font-semibold text-amber-900"
+                  >
+                    {ALL_MODES.map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                  <select
+                    value={activeConv?.language || "English"}
+                    onChange={async (e) => {
+                      if (!activeConv) return;
+                      setActiveConv(await updateConversation(activeConv.id, { language: e.target.value }));
+                    }}
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-semibold"
+                  >
+                    {ALL_LANGS.map((l) => (
+                      <option key={l} value={l}>{l}</option>
+                    ))}
+                  </select>
+                </div>
+                <span className="text-slate-600">
+                  Grounded Investigation: <strong>{activeInv ? activeInv.investigation_id : "None"}</strong>
+                </span>
+              </div>
+
+              <div className="flex-1 p-5 space-y-4 overflow-y-auto max-h-[480px]">
+                {messages.length === 0 && (
+                  <div className="text-center py-8 space-y-3">
+                    <h2 className="text-xl font-bold text-slate-900 serif-heading">LEGIT AI Central Property Assistant</h2>
+                    <p className="text-xs text-slate-600 max-w-lg mx-auto">
+                      Ask about purchase suitability, seller mismatches, unreleased mortgages, survey number conflicts, lake/drain proximity, missing documents, or general Indian property law.
+                    </p>
+                    <div className="flex flex-wrap justify-center gap-2">
+                      {[
+                        "Is this property safe to purchase?",
+                        "Why has the purchase suitability score decreased?",
+                        "How far is the nearest lake from this property?",
+                        "Does the uploaded document show any government land restriction?",
+                      ].map((sampleQ) => (
+                        <button
+                          key={sampleQ}
+                          onClick={() => handleSendPrompt(sampleQ)}
+                          className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs hover:border-amber-700"
+                        >
+                          {sampleQ}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {messages.map((m, idx) => (
+                  <div
+                    key={m.id}
+                    className={`rounded-xl border p-4 text-xs ${
+                      m.role === "user" ? "border-amber-200 bg-amber-50/40" : "border-slate-200 bg-slate-50/60"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-200">
+                      <span className="font-bold uppercase tracking-wider text-amber-800">
+                        {m.role === "user" ? user.full_name : `LEGIT AI · ${m.answer_mode}`}
+                      </span>
+                      <div className="flex gap-2">
+                        {m.role === "assistant" && (
+                          <>
+                            <button
+                              onClick={() => {
+                                navigator.clipboard?.writeText(m.content);
+                                setCopiedId(m.id);
+                                setTimeout(() => setCopiedId(null), 1500);
+                              }}
+                              className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900"
+                            >
+                              <Copy className="h-3 w-3" /> {copiedId === m.id ? "Copied" : "Copy"}
+                            </button>
+                            {idx > 0 && messages[idx - 1]?.role === "user" && (
+                              <button
+                                onClick={() => handleSendPrompt(messages[idx - 1].content)}
+                                className="inline-flex items-center gap-1 text-slate-600 hover:text-slate-900"
+                              >
+                                <RefreshCw className="h-3 w-3" /> Regenerate
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="prose prose-sm max-w-none legal-prose text-slate-800">
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown>
+                    </div>
+
+                    {m.warnings?.length > 0 && (
+                      <div className="mt-2 space-y-1">
+                        {m.warnings.map((w, wi) => (
+                          <div key={wi} className="flex items-start gap-1.5 rounded bg-red-50 border border-red-200 p-2 text-red-900">
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                            <span>{w}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {m.citations?.length > 0 && (
+                      <details className="mt-2 rounded-lg border border-slate-200 bg-white p-2.5">
+                        <summary className="cursor-pointer font-bold text-amber-800">
+                          Evidence Citations ({m.citations.length})
+                        </summary>
+                        <div className="mt-2 space-y-1.5">
+                          {m.citations.map((c, ci) => (
+                            <div key={ci} className="border-t border-slate-100 pt-1.5">
+                              <div className="font-semibold">{c.evidence_id} · {c.document_title} (p.{c.page_number})</div>
+                              <p className="font-mono text-[11px] text-slate-600">{c.exact_passage}</p>
+                            </div>
+                          ))}
+                        </div>
+                      </details>
+                    )}
+
+                    {activeInv?.dossier?.geospatial && m.role === "assistant" && idx === messages.length - 1 && (
+                      <div className="mt-3">
+                        <PropertyGeoMap geospatial={activeInv.dossier.geospatial} title={activeInv.title} />
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                {streamingDelta && (
+                  <div className="rounded-xl border border-amber-200 bg-white p-4 text-xs">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{streamingDelta}</ReactMarkdown>
+                  </div>
+                )}
+                <div ref={endRef} />
+              </div>
+
+              <div className="border-t border-slate-200 p-3 flex items-center gap-2">
+                <button
+                  onClick={toggleVoiceInput}
+                  className={`rounded-lg border p-2 ${listening ? "border-red-600 text-red-700" : "border-slate-300 text-slate-600"}`}
+                  aria-label="Voice input"
+                >
+                  {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </button>
+                <input
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSendPrompt()}
+                  placeholder="Ask LEGIT AI..."
+                  className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-amber-700 focus:outline-none"
+                />
+                {streaming ? (
+                  <button onClick={() => abortRef.current?.abort()} className="rounded-lg bg-red-700 px-4 py-2 text-xs font-bold text-white">
+                    <Square className="h-3.5 w-3.5" />
+                  </button>
+                ) : (
+                  <button onClick={() => handleSendPrompt()} className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white">
+                    <Send className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* VIEW 5: SECURITY, PRIVACY, MODEL REGISTRY & GOVT INTEGRATIONS */}
+        {activeView === "security" && (
+          <div className="space-y-6">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-4">
+              <div className="flex items-center gap-2 text-amber-800 text-xs font-bold uppercase tracking-widest">
+                <Shield className="h-4 w-4" /> Security, Privacy &amp; AI Governance
+              </div>
+              <div className="grid gap-4 md:grid-cols-2 text-xs">
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-1.5">
+                  <div className="font-bold text-slate-900 flex items-center gap-1.5"><Lock className="h-4 w-4 text-amber-700" /> Account &amp; Tenant Isolation</div>
+                  <p>Authenticated User: <strong>{user.username}</strong> ({user.role_label})</p>
+                  <p>Password Hashing: Argon2id · Session Expiry: Idle Timeout + CSRF Token · SQLite Tenant Scoping</p>
+                </div>
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2">
+                  <div className="font-bold text-slate-900">External Cloud LLM Opt-In Policy</div>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(activeConv?.external_ai_consent)}
+                      onChange={async (e) => {
+                        if (!activeConv) return;
+                        setActiveConv(await updateConversation(activeConv.id, { external_ai_consent: e.target.checked }));
+                      }}
+                    />
+                    <span>Permit external cloud LLM APIs when configured (local CPU isolated by default)</span>
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3">
+              <div className="flex items-center gap-2 text-amber-800 text-xs font-bold uppercase tracking-widest">
+                <Database className="h-4 w-4" /> Versioned Model Registry (Honest Dependency &amp; Metric Audit)
+              </div>
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-left text-xs">
+                  <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">Model Name</th>
+                      <th className="px-3 py-2 font-semibold">Version</th>
+                      <th className="px-3 py-2 font-semibold">Val Accuracy / Macro F1</th>
+                      <th className="px-3 py-2 font-semibold">Runtime Status</th>
+                      <th className="px-3 py-2 font-semibold">Notes</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {models.map((m) => (
+                      <tr key={m.model_id}>
+                        <td className="px-3 py-2 font-semibold text-slate-900">{m.model_name}</td>
+                        <td className="px-3 py-2 font-mono">{m.model_version}</td>
+                        <td className="px-3 py-2">
+                          {m.validation_accuracy !== null
+                            ? `${(m.validation_accuracy * 100).toFixed(2)}% / F1 ${m.macro_f1 ?? "-"}`
+                            : "Not installed (unbenchmarked)"}
+                        </td>
+                        <td className="px-3 py-2 font-bold">
+                          <span className={m.dependencies_satisfied ? "text-emerald-700" : "text-amber-700"}>
+                            {m.runtime_status}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-slate-600">{m.notes}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 space-y-3">
+              <div className="text-xs font-bold uppercase tracking-widest text-amber-800">
+                Official Government Portal Integration Availability (Honest Disclosure)
+              </div>
+              <div className="overflow-x-auto">
+                <table className="min-w-full text-left text-xs">
+                  <thead className="bg-slate-100 text-slate-800 border-b border-slate-200">
+                    <tr>
+                      <th className="px-3 py-2 font-semibold">Portal</th>
+                      <th className="px-3 py-2 font-semibold">Access Mode</th>
+                      <th className="px-3 py-2 font-semibold">Status</th>
+                      <th className="px-3 py-2 font-semibold">Official URL</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {portals.map((p) => (
+                      <tr key={p.portal_id}>
+                        <td className="px-3 py-2 font-semibold text-slate-900">{p.portal_name}</td>
+                        <td className="px-3 py-2">{p.access_mode}</td>
+                        <td className="px-3 py-2 font-medium text-amber-800">{p.verification_status}</td>
+                        <td className="px-3 py-2">
+                          <a href={p.official_source_url} target="_blank" rel="noreferrer" className="text-amber-800 hover:underline">
+                            {p.official_source_url}
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

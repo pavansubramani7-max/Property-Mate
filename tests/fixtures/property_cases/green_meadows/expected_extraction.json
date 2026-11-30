@@ -1,0 +1,16 @@
+{
+  "case_name": "green_meadows",
+  "documents_count": 14,
+  "survey_numbers": "142/1",
+  "coordinates": {
+    "found": true,
+    "lat": 12.9712,
+    "lon": 77.6495,
+    "validation_status": "EXTRACTED_FROM_DOCUMENT",
+    "warning": "",
+    "source_document": "01_GM_Mother_Deed_1991.pdf",
+    "page_number": 1,
+    "raw_match": "Latitude: 12.9712, Longitude: 77.6495\n",
+    "boundary_disclaimer": "Single point coordinate only \u2014 does NOT represent the full legal parcel boundary without a licensed survey sketch."
+  }
+}

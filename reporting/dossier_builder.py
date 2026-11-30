@@ -1,9 +1,4 @@
-"""Part 1-8 Comprehensive 25-Section Property Investigation Dossier Engine.
-
-Data-first structured builder: constructs validated Pydantic entity, forensic document,
-chain-of-title, evidence, external-search, and 12-category risk records BEFORE assembling
-all 25 Dossier sections with deterministic investigation outcome determination.
-"""
+"""Canonical 10-Section Property Intelligence & Due Diligence Report Engine (Part 2)."""
 
 from __future__ import annotations
 
@@ -24,7 +19,10 @@ from database.dossier_models import (
     RiskAssessmentItem,
 )
 from database.models import DocumentAnalysisResult, LawyerReviewRecord, SessionVerificationResult
+from geospatial.geospatial_engine import ScreeningBands, evaluate_geospatial_intelligence
 from reporting.intelligence_report_engine import NOT_AVAILABLE, build_21_section_intelligence_report
+from validation.suitability_engine import compute_property_suitability
+from validation.temporal_reasoning import run_temporal_and_contradiction_analysis
 
 _SEVERITY_WEIGHT = {
     "CRITICAL": 4,
@@ -326,14 +324,18 @@ def _build_evidence_and_twelve_risks(
     return evidence_list, risks
 
 
-def build_25_section_investigation_dossier(
+def build_10_section_investigation_report(
     session_res: SessionVerificationResult,
     *,
     lawyer_reviews: Optional[List[LawyerReviewRecord]] = None,
     user_entered_overrides: Optional[Dict[str, str]] = None,
     external_searches: Optional[List[ExternalSearchRecord]] = None,
+    override_lat: Optional[float] = None,
+    override_lon: Optional[float] = None,
+    screening_bands: Optional[ScreeningBands] = None,
+    gis_available: bool = True,
 ) -> Dict[str, Any]:
-    """Assemble structured Pydantic entities and all 25 Sections of the Master Investigation Dossier."""
+    """Assemble the canonical 10-Section Property Intelligence & Purchase Decision Report."""
     base = build_21_section_intelligence_report(
         session_res,
         lawyer_reviews=lawyer_reviews,
@@ -488,9 +490,24 @@ def build_25_section_investigation_dossier(
     tl = full_text.lower()
     succ_hits = [k for k in ("death certificate", "legal heir", "will", "probate", "partition", "settlement", "release", "relinquishment", "ವಿಭಾಗ") if k in tl]
     auth_hits = [k for k in ("power of attorney", "gpa", "spa", "authorized", "resolution", "guardian") if k in tl]
-    govt_hits = [k for k in ("acquisition", "government grant", "assigned land", "ptcl", "easement", "right of way", "attachment", "ದರಖಾಸ್ತು") if k in tl]
-    zoning_hits = [k for k in ("conversion", "non-agricultural", "zoning", "layout approval", "cda", "bda", "bmda", "ಭೂಪರಿವರ್ತನೆ") if k in tl]
-    bldg_hits = [k for k in ("sanctioned plan", "commencement certificate", "completion certificate", "occupancy certificate", "rera", "fire noc", "association") if k in tl]
+    govt_hits = [k for k in ("acquisition", "government land", "gomal", "kharab", "assigned land", "ptcl", "conversion pending", "b-khata", "ದರಖಾಸ್ತು") if k in tl]
+    zoning_hits = [k for k in ("conversion", "non-agricultural", "zoning", "layout approval", "cda", "bda", "bmrda", "occupancy", "completion certificate", "rera", "ಭೂಪರಿವರ್ತನೆ") if k in tl]
+
+    temporal_res = run_temporal_and_contradiction_analysis(session_res)
+    geospatial_res = evaluate_geospatial_intelligence(
+        session_res,
+        override_lat=override_lat,
+        override_lon=override_lon,
+        bands=screening_bands,
+        gis_available=gis_available,
+    )
+    suitability = compute_property_suitability(
+        session_res,
+        temporal_res=temporal_res,
+        geospatial_res=geospatial_res,
+        cross_findings=base["cross_findings"],
+        missing_records=missing_recs,
+    )
 
     missing_doc_matrix = [
         {
@@ -498,187 +515,290 @@ def build_25_section_investigation_dossier(
             "Why It Matters": "Establishes prior ownership transfer, continuous encumbrance status, or current tax assessment.",
             "Related Finding": "Missing Recommended Support",
             "Potential Risk": "Gap in documentary history or unverified statutory charges.",
-            "Suggested Authority": "Sub-Registrar Office / Municipal Revenue Office",
+            "Suggested Authority": "Sub-Registrar Office / Municipal Revenue / Planning Authority",
             "Essential to Resolve Uncertainty?": "Recommended (verified basis depends on property type)",
         }
         for m in missing_recs
     ]
 
     ex = base["executive_summary"]
-    sections: List[DossierSectionContent] = [
+    generated_date = base["generated_at_utc"]
+
+    # Enriched Forensics table rows (Section 02 — includes vision quality, stamp/seal/signature detection, alteration screening)
+    forensic_rows: List[Dict[str, Any]] = []
+    for fd, d in zip(forensic_docs, docs):
+        q_scores = [p.vision.quality_score for p in d.pages if p.vision]
+        stamps = sum(sum(1 for r in (p.vision.regions if p.vision else []) if r.region_type in {"stamp", "seal"}) for p in d.pages)
+        sigs = sum(sum(1 for r in (p.vision.regions if p.vision else []) if r.region_type == "signature") for p in d.pages)
+        dup_flag = any(p.vision and p.vision.duplicate_of_page is not None for p in d.pages)
+        tamper_note = (
+            "Visual anomaly/low-contrast regions noted (visual screening only — NOT proof of forgery)"
+            if any(p.vision and p.vision.is_low_quality for p in d.pages)
+            else "No gross pixel alteration flagged by local screening (not visual authenticity proof)"
+        )
+        forensic_rows.append(
+            {
+                **fd.model_dump(),
+                "mean_quality_0_100": round(sum(q_scores) / len(q_scores), 1) if q_scores else 0.0,
+                "stamps_seals_detected": stamps,
+                "signature_regions_detected": sigs,
+                "duplicate_page_flag": "Yes" if dup_flag else "No",
+                "authenticity_note": tamper_note,
+            }
+        )
+
+    # Boundary & Survey table (Section 07)
+    boundary_rows = [
+        r for r in base["property_identity_profile"]
+        if any(k in r["Field"] for k in ("Survey", "Extent", "Boundary", "Village", "Taluk", "District"))
+    ]
+
+    # Consolidated Temporal & Cross-Doc warnings
+    temporal_anomalies = temporal_res.get("anomalies", [])
+    coords = geospatial_res["coordinates"]
+    coord_summary = (
+        f"Latitude {coords['lat']}, Longitude {coords['lon']} (Status: {coords['validation_status']}, Source: {coords['source_document']} p.{coords['page_number']})"
+        if coords.get("found")
+        else f"Status: {coords['validation_status']} — {coords.get('warning', 'Coordinates absent')}"
+    )
+
+    geo_table = [
+        {
+            "feature_name": g["feature_name"],
+            "distance_meters": g["distance_meters"] if g["distance_meters"] is not None else "N/A",
+            "source_dataset": g["source_dataset"],
+            "dataset_update_date": g["dataset_update_date"],
+            "verification_status": g["verification_status"],
+            "risk_relevance": g["risk_relevance"],
+            "applicable_regulation_if_verified": g["applicable_regulation_if_verified"],
+            "required_next_action": g["required_next_action"],
+        }
+        for g in geospatial_res.get("geospatial_findings", [])
+    ]
+
+    advocate_checklist = [
+        "Verify original Mother Deeds (30+ yr root of title) and registered Sale/Gift/Partition deeds at Sub-Registrar (Kaveri).",
+        "Obtain Advocate-certified Form 15 / Form 16 Encumbrance Certificate directly from SRO up to closing date.",
+        "Confirm official Khata (A-Khata / e-Swathu Form 9-11A) and Bhoomi RTC/Pahani + Mutation (MR) entries.",
+        "Run independent Civil & High Court litigation search on eCourts by seller/prior-owner names & survey numbers.",
+        "Commission licensed land surveyor to measure plot dimensions against Village Map, Tippani & FMB sketch.",
+    ]
+
+    # STRICT CANONICAL 10 SECTIONS (Part 2 — Do not create additional numbered report sections)
+    sections_10: List[DossierSectionContent] = [
         DossierSectionContent(
-            section_number=1, code="SEC-01", title="SECTION 01 — EXECUTIVE INTELLIGENCE SUMMARY",
-            summary=f"Investigation `{inv_id}` analysed {len(docs)} uploaded document(s) ({sum(d.page_count for d in docs)} pages). {ex['narrative']}",
+            section_number=1,
+            code="SEC-01",
+            title="SECTION 01 — EXECUTIVE PROPERTY INTELLIGENCE",
+            summary=(
+                f"**Investigation ID:** `{inv_id}` | **Generated:** `{generated_date}` | "
+                f"**Property Classification:** {prop_type} | **Survey / ID:** {ex['property_identity']} | "
+                f"**Suitability Score:** **{suitability['suitability_score']}/100** | "
+                f"**Purchase Recommendation:** **{suitability['recommendation']}** | "
+                f"**Evidence Coverage:** {suitability['evidence_coverage_pct']}% | "
+                f"**Investigation Status:** {outcome}."
+            ),
             key_points=[
-                f"Investigation ID: {inv_id} | Scope: {len(docs)} document(s)",
-                f"Property Identification: {ex['property_identity']}",
-                f"Chronology Events: {ex['historical_events_count']} | Critical/High Risk Flags: {crit_high}",
-                f"Outcome Classification: {outcome}",
+                f"Positive Findings: {'; '.join(suitability['positive_findings']) or 'None confirmed yet.'}",
+                f"Material Negative Findings: {'; '.join(suitability['negative_findings']) or 'None detected inside uploaded pages.'}",
+                f"Immediate Buyer Action: {suitability['conditions_before_token'][0]}",
             ],
-            warnings=[f"{len(missing_recs)} recommended record(s) absent from uploaded bundle."] if missing_recs else [],
+            table_rows=[
+                {"Metric": "Suitability Score", "Value": f"{suitability['suitability_score']}/100"},
+                {"Metric": "Recommendation", "Value": suitability["recommendation"]},
+                {"Metric": "Evidence Coverage", "Value": f"{suitability['evidence_coverage_pct']}%"},
+                {"Metric": "Documents Processed", "Value": f"{len(docs)} doc(s) / {sum(d.page_count for d in docs)} page(s)"},
+                {"Metric": "Critical Alerts", "Value": str(suitability["critical_alerts_count"])},
+                {"Metric": "Missing Recommended Records", "Value": str(len(missing_recs))},
+            ],
+            warnings=[f"[CRITICAL] {ov['reason']}" for ov in suitability["critical_overrides"]],
         ),
         DossierSectionContent(
-            section_number=2, code="SEC-02", title="SECTION 02 — PROPERTY IDENTITY INTELLIGENCE",
-            summary="17-attribute property identity profile comparing Survey, Subdivision, Village, Taluk, District, Extent, Boundaries, Municipal PID & Registration references across all files.",
-            table_rows=base["property_identity_profile"],
-            warnings=[cf.summary for cf in base["cross_findings"] if cf.status.value in {"potential_error", "review"}],
-        ),
-        DossierSectionContent(
-            section_number=3, code="SEC-03", title="SECTION 03 — DOCUMENT INVENTORY AND FORENSIC ANALYSIS",
-            summary="Forensic intake inventory distinguishing digital extracts, scanned copies, photocopies & unknown provenance. Text extraction does NOT certify document authenticity.",
-            table_rows=[fd.model_dump() for fd in forensic_docs],
-        ),
-        DossierSectionContent(
-            section_number=4, code="SEC-04", title="SECTION 04 — PARTY AND ENTITY INTELLIGENCE",
-            summary=f"Identified {len(entities_profiles)} role-linked party/authority occurrence(s) across documents without merging distinct individuals by similarity.",
-            table_rows=[ep.model_dump() for ep in entities_profiles],
-        ),
-        DossierSectionContent(
-            section_number=5, code="SEC-05", title="SECTION 05 — PROPERTY CLASSIFICATION",
-            summary=f"Detected Property Classification: **{prop_type}**.",
-            key_points=prop_conflicts or ["No conflicting property-type classification signals detected in uploaded records."],
-            warnings=prop_conflicts,
-        ),
-        DossierSectionContent(
-            section_number=6, code="SEC-06", title="SECTION 06 — ROOT OF TITLE INVESTIGATION",
+            section_number=2,
+            code="SEC-02",
+            title="SECTION 02 — DOCUMENT FORENSICS AND AUTHENTICITY ASSESSMENT",
             summary=(
-                f"Earliest dated record identified: **{earliest_ev['event_date']}** ({earliest_ev['event_category']} in `{earliest_ev['source_document']}`). "
-                f"Supported documentary search span: **{span_yrs} year(s) ({min_yr} to {max_yr})**."
-                if earliest_ev and span_yrs is not None
-                else "Insufficient multi-year historical deeds to establish a 30-year root of title."
+                f"Forensic intake reviewed {len(docs)} uploaded record(s) ({sum(d.page_count for d in docs)} page(s)) "
+                "across document classification, registration references, OCR quality, missing pages, duplicate checksums/dHash, "
+                "HSV stamp/seal/signature-region screening, and visual quality. "
+                "**Important:** Visual screening NEVER declares forgery or certifies stamp/signature authenticity."
             ),
-            warnings=["Supplied records do NOT cover a full 30-year unbroken chain of certified original deeds."] if (span_yrs is None or span_yrs < 30) else [],
+            key_points=[
+                f"{fd.filename}: Detected '{fd.detected_category}' ({fd.language}) · Reg No: {fd.registration_number} · OCR: {fd.mean_ocr_confidence}% · SHA-256: {fd.sha256_hex[:12]}..."
+                for fd in forensic_docs
+            ],
+            table_rows=forensic_rows,
+            warnings=[a["summary"] for a in temporal_anomalies if a["anomaly_type"] == "duplicate_ownership_claims"],
         ),
         DossierSectionContent(
-            section_number=7, code="SEC-07", title="SECTION 07 — CHAIN OF TITLE ANALYSIS",
-            summary=f"Constructed {len(chain_events)} chronological transfer/link event(s) ordered earliest to latest.",
+            section_number=3,
+            code="SEC-03",
+            title="SECTION 03 — OWNERSHIP, TITLE CHAIN AND LEGAL VALIDITY",
+            summary=(
+                f"Root span across uploaded records: {f'{span_yrs} year(s) ({min_yr} to {max_yr})' if span_yrs is not None else 'Insufficient dated predecessor deeds for 30-year chain'}. "
+                f"Buyers/Claimants: **{ex['owners_buyers']}** | Sellers/Transferors: **{ex['sellers_previous']}**. "
+                f"Succession signals: {', '.join(succ_hits) if succ_hits else 'None'} | "
+                f"POA/Transfer Authority terms: {', '.join(auth_hits) if auth_hits else 'None uploaded'}."
+            ),
+            key_points=[
+                f"Seller Identity Consistency: {'Conflict/Discrepancy detected' if any(a['anomaly_type'] == 'inconsistent_parties' for a in temporal_anomalies) else 'Consistent across supplied documents'}",
+                f"Chronology Events Reconstructed: {len(chain_events)}",
+            ] + [f"[{a['anomaly_type']}] {a['summary']}" for a in temporal_anomalies if a["anomaly_type"] in {"inconsistent_parties", "missing_transactions", "impossible_date_sequences"}],
             table_rows=[ce.model_dump() for ce in chain_events],
+            warnings=(["Supplied bundle does not establish a full 30-year unbroken title chain."] if (span_yrs is None or span_yrs < 30) else [])
+            + [a["summary"] for a in temporal_anomalies if a["anomaly_type"] in {"inconsistent_parties", "impossible_date_sequences"}],
         ),
         DossierSectionContent(
-            section_number=8, code="SEC-08", title="SECTION 08 — OWNERSHIP INTELLIGENCE",
-            summary=f"Current Named Claimants/Buyers: **{ex['owners_buyers']}** | Prior Sellers/Transferors: **{ex['sellers_previous']}**. Note: Municipal Khata/Mutation records remain revenue assessments and NEVER prove clear legal title.",
-        ),
-        DossierSectionContent(
-            section_number=9, code="SEC-09", title="SECTION 09 — SUCCESSION AND INHERITANCE INTELLIGENCE",
+            section_number=4,
+            code="SEC-04",
+            title="SECTION 04 — ENCUMBRANCE, FINANCIAL AND LIABILITY INVESTIGATION",
             summary=(
-                f"Detected succession/partition signals in documents: {', '.join(succ_hits)}. Legal heirship rights cannot be determined solely from document recitals."
-                if succ_hits else "No Death Certificate, Legal Heir Certificate, Will, or Probate instruments detected in uploaded documents."
+                f"Encumbrance Overview: **{ex['encumbrance_status']}** | Declared Consideration: **{ex['consideration_amount']}**. "
+                "Examines Form 15/16 EC entries, Section 58 TPA mortgages, Release/Reconveyance deeds, property tax continuity, and payment terms. "
+                "Absence of an uploaded loan deed never proves nil encumbrances without a current SRO Encumbrance Certificate."
             ),
-            warnings=["Confirm family-tree & non-claim affidavits if title flows through prior partition or inheritance."] if succ_hits else [],
+            key_points=[
+                a["summary"] for a in temporal_anomalies if a["anomaly_type"] == "missing_mortgage_releases"
+            ] or ["Verify CERSAI charge registry and SRO Form 15/16 EC through closing date."],
+            table_rows=base["mortgage_rows"] or [
+                {"Document": d.filename, "Category": d.selected_category, "Financial / Tax Extract": ex["consideration_amount"]}
+                for d in docs
+                if any(k in d.selected_category.lower() for k in ("encumbrance", "tax", "mortgage", "sale"))
+            ],
+            warnings=[a["summary"] for a in temporal_anomalies if a["anomaly_type"] == "missing_mortgage_releases"],
         ),
         DossierSectionContent(
-            section_number=10, code="SEC-10", title="SECTION 10 — AUTHORITY AND TRANSFER VALIDITY REVIEW",
+            section_number=5,
+            code="SEC-05",
+            title="SECTION 05 — GOVERNMENT RECORDS, LAND CLASSIFICATION AND REGULATORY COMPLIANCE",
             summary=(
-                f"Representative/GPA/Board authority terms found: {', '.join(auth_hits)}. Verify live validity and non-revocation of any Power of Attorney."
-                if auth_hits else "No GPA/SPA/Company Board Resolution instruments supplied; transactions appear executed by named principals or authority records were omitted."
+                f"Applicable Regime: **{state_regime}** | Property Type: **{prop_type}**. "
+                "Strictly separates **uploaded document claims** from **verified official government portals** (Bhoomi RTC/Pahani, Mutation, "
+                "e-Swathu / BBMP A-B-E Khata, DC Conversion, BDA/BMRDA Layout & Building Approval, OC/CC, RERA). Official registries were NOT queried automatically."
             ),
+            key_points=[
+                f"Regulatory/Zoning signals in uploaded text: {', '.join(zoning_hits) if zoning_hits else 'No conversion/layout/OC/RERA approvals uploaded'}",
+                f"Government/Restriction indicators in text: {', '.join(govt_hits) if govt_hits else 'None extracted (official verification still required)'}",
+            ],
+            table_rows=base["khata_rows"] + [
+                {
+                    "Portal": p["portal_name"],
+                    "Status": p["verification_status"],
+                    "Access": p["access_mode"],
+                    "Source URL": p["official_source_url"],
+                }
+                for p in geospatial_res["government_integrations"]
+            ],
+            warnings=prop_conflicts + [
+                f"{sig['title']} ({sig['source_document']} p.{sig['page_number']})"
+                for sig in geospatial_res["document_environmental_signals"]
+                if sig["signal_category"] == "govt_land_indicator"
+            ],
         ),
         DossierSectionContent(
-            section_number=11, code="SEC-11", title="SECTION 11 — TRANSACTION INTELLIGENCE",
-            summary=f"Consolidated transaction register across {len(docs)} record(s).",
-            table_rows=[ce.model_dump() for ce in chain_events],
-        ),
-        DossierSectionContent(
-            section_number=12, code="SEC-12", title="SECTION 12 — FINANCIAL INTELLIGENCE",
-            summary=f"Declared Consideration / Financial References extracted: **{ex['consideration_amount']}**. Note: Declared deed values are distinct from independently verified market valuations.",
-        ),
-        DossierSectionContent(
-            section_number=13, code="SEC-13", title="SECTION 13 — ENCUMBRANCE INTELLIGENCE",
-            summary=f"Encumbrance Overview: {ex['encumbrance_status']}. Absence of a mortgage deed in supplied files does NOT confirm freedom from encumbrances without a certified EC.",
-            table_rows=base["mortgage_rows"],
-        ),
-        DossierSectionContent(
-            section_number=14, code="SEC-14", title="SECTION 14 — TAX AND STATUTORY DUES",
-            summary="Tax payment receipts and municipal assessment extracts reviewed below. Missing consecutive tax years require up-to-date municipal receipts & no-dues confirmation.",
-            table_rows=[e for e in events if "tax" in e["event_category"].lower() or "khata" in e["event_category"].lower()],
-        ),
-        DossierSectionContent(
-            section_number=15, code="SEC-15", title="SECTION 15 — FINANCIAL OBLIGATION INTELLIGENCE",
+            section_number=6,
+            code="SEC-06",
+            title="SECTION 06 — GEOSPATIAL, ENVIRONMENTAL AND LOCATION INTELLIGENCE",
             summary=(
-                "Lender/charge obligations extracted in Section 13 require written Bank Closure/NOC & registered Reconveyance verification."
-                if base["mortgage_rows"] else "No active loan/lender statements uploaded; verify via CERSAI & certified EC."
+                f"**Coordinate Validation:** {coord_summary}. "
+                f"**Dataset:** {geospatial_res['dataset_name']} (Updated {geospatial_res['dataset_update_date']}). "
+                "Configurable screening bands flag proximity to lakes, waterbodies, rajakaluve/stormwater drains, sewage infrastructure, "
+                "flood zones, and connectivity corridors. A nearby lake is NOT automatic proof of illegality; official FMB/KTCDA survey verification applies."
             ),
+            key_points=[
+                geospatial_res["screening_disclaimer"],
+                coords.get("boundary_disclaimer", ""),
+                geospatial_res["coordinate_vs_survey_note"],
+            ],
+            table_rows=geo_table,
+            warnings=([coords["warning"]] if coords.get("warning") else [])
+            + [
+                f"{sig['title']} ({sig['source_document']} p.{sig['page_number']}) — {sig['verification_status']}"
+                for sig in geospatial_res["document_environmental_signals"]
+            ],
         ),
         DossierSectionContent(
-            section_number=16, code="SEC-16", title="SECTION 16 — LITIGATION AND DISPUTE INTELLIGENCE",
-            summary="Extracted court/dispute/indemnity notices from supplied pages. Note: Uploaded records are separate from live eCourts docket searches.",
+            section_number=7,
+            code="SEC-07",
+            title="SECTION 07 — SURVEY, BOUNDARY, ACCESS AND PHYSICAL VERIFICATION",
+            summary=(
+                f"Normalized Survey/Subdivision Refs: **{ex['property_identity']}**. "
+                "Evaluates plot dimensions, North/South/East/West chakbandi boundaries, survey sketches, road access, easements, "
+                "encroachment indicators, and coordinate-vs-survey reconciliation. Licensed physical land survey remains mandatory."
+            ),
+            key_points=[a["summary"] for a in temporal_anomalies if a["anomaly_type"] in {"conflicting_survey_numbers", "conflicting_property_measurements"}]
+            or ["Four-side schedule boundaries extracted; confirm on ground via licensed surveyor & Village Map/FMB."],
+            table_rows=boundary_rows,
+            warnings=[a["summary"] for a in temporal_anomalies if a["anomaly_type"] in {"conflicting_survey_numbers", "conflicting_property_measurements"}],
+        ),
+        DossierSectionContent(
+            section_number=8,
+            code="SEC-08",
+            title="SECTION 08 — LITIGATION, DISPUTES AND HISTORICAL RISK",
+            summary=(
+                f"Extracted {len(base['litigation_rows'])} dispute/litigation/restriction clause reference(s) from uploaded text. "
+                "**Important:** Absence of litigation references in uploaded documents does NOT indicate that no litigation exists; "
+                "independent Civil Court, High Court, and Revenue Tribunal searches are mandatory."
+            ),
+            key_points=[
+                "Independent eCourts Civil & High Court search required across all prior owners and survey numbers.",
+            ],
             table_rows=base["litigation_rows"],
+            warnings=[f"{ov['reason']} ({ov['source']})" for ov in suitability["critical_overrides"] if ov["code"] == "ACTIVE_LITIGATION_NOTICE"],
         ),
         DossierSectionContent(
-            section_number=17, code="SEC-17", title="SECTION 17 — GOVERNMENT AND RESTRICTION INTELLIGENCE",
+            section_number=9,
+            code="SEC-09",
+            title="SECTION 09 — RISK ASSESSMENT, EVIDENCE GAPS AND VERIFICATION CHECKLIST",
             summary=(
-                f"Statutory/restriction terms noted: {', '.join(govt_hits)}."
-                if govt_hits else "No explicit land acquisition, PTCL grant, or government attachment notice extracted in uploaded text; statutory authority checks remain mandatory."
+                f"Consolidated 12-Category Risk Register ({len(risk_items)} entries) separating Severity from AI Extraction Confidence, "
+                f"paired with {len(evidence_records)} exact document+page Evidence Citations and {len(missing_doc_matrix)} missing-evidence items."
             ),
-        ),
-        DossierSectionContent(
-            section_number=18, code="SEC-18", title="SECTION 18 — REVENUE AND LAND-RECORD INTELLIGENCE",
-            summary=f"Applicable Jurisdiction Regime: **{state_regime}**.",
-            table_rows=base["khata_rows"],
-        ),
-        DossierSectionContent(
-            section_number=19, code="SEC-19", title="SECTION 19 — LAND-USE AND ZONING INTELLIGENCE",
-            summary=(
-                f"Detected conversion/zoning keywords: {', '.join(zoning_hits)}. Verify issuance authenticity with Planning Authority / DC Office."
-                if zoning_hits else "No standalone DC Conversion Order or CDP Zoning Certificate was uploaded in this bundle."
-            ),
-        ),
-        DossierSectionContent(
-            section_number=20, code="SEC-20", title="SECTION 20 — BUILDING AND REGULATORY APPROVAL INTELLIGENCE",
-            summary=(
-                f"Regulatory keywords referenced: {', '.join(bldg_hits)}."
-                if bldg_hits else "Sanctioned Building Plan, CC, OC, Fire NOC, and RERA approvals were not supplied in the uploaded set (verify applicability by property type)."
-            ),
-        ),
-        DossierSectionContent(
-            section_number=21, code="SEC-21", title="SECTION 21 — SURVEY, BOUNDARY AND ACCESS INTELLIGENCE",
-            summary=f"Normalized Survey Nos.: **{ex['property_identity']}**. Documentary comparison cannot substitute for an independent physical land survey and access-road inspection.",
-            table_rows=[r for r in base["property_identity_profile"] if "Boundary" in r["Field"] or "Survey" in r["Field"] or "Extent" in r["Field"]],
-        ),
-        DossierSectionContent(
-            section_number=22, code="SEC-22", title="SECTION 22 — EVIDENCE INTELLIGENCE",
-            summary=f"{len(evidence_records)} traceable source-linked Evidence Record(s) anchored to document IDs and page numbers.",
-            table_rows=[ev.model_dump() for ev in evidence_records[:50]],
-            evidence_ids=[ev.evidence_id for ev in evidence_records],
-        ),
-        DossierSectionContent(
-            section_number=23, code="SEC-23", title="SECTION 23 — INCONSISTENCY AND ANOMALY INTELLIGENCE",
-            summary=f"Detected {len(base['all_findings'])} page-level flag(s) and {sum(1 for cf in base['cross_findings'] if cf.status.value in {'potential_error', 'review'})} cross-document difference(s). Anomalies highlight verification points, never unproven fraud claims.",
-            table_rows=base["all_findings"],
-        ),
-        DossierSectionContent(
-            section_number=24, code="SEC-24", title="SECTION 24 — RISK INTELLIGENCE ENGINE (12 CATEGORIES)",
-            summary="12-Category Risk Assessment explicitly separating Severity Level (CRITICAL/HIGH/MODERATE/LOW/INFORMATIONAL) from AI Extraction Confidence.",
+            key_points=base["buyer_questions"] or advocate_checklist,
             table_rows=[r.model_dump() for r in risk_items],
-        ),
-        DossierSectionContent(
-            section_number=25, code="SEC-25", title="SECTION 25 — MISSING DOCUMENT INTELLIGENCE",
-            summary=(
-                f"{len(missing_doc_matrix)} recommended record(s) not present in uploaded bundle. Absence indicates documentary scope limits, not necessarily legal invalidity."
-                if missing_doc_matrix else "Core documentary categories appear represented; verify certified originals prior to closing."
-            ),
-            table_rows=missing_doc_matrix,
-        ),
-        DossierSectionContent(
-            section_number=26, code="SEC-26", title="SECTION 26 — EXTERNAL RECORD VERIFICATION",
-            summary="Separation of Uploaded-Document Evidence from Independent Government Portal Records. External official registries were NOT scraped automatically.",
-            table_rows=[es.model_dump() for es in ext_records],
-        ),
-        DossierSectionContent(
-            section_number=27, code="SEC-27", title="SECTION 27 — FINAL PROPERTY INTELLIGENCE ASSESSMENT",
-            summary=f"**OUTCOME:** {outcome} *(Documentary review summary only — NOT a certificate of legal title or ownership.)*",
-            key_points=base["buyer_questions"] or ["Obtain certified copies of prior link deeds, 15-30 yr EC, latest tax receipt, and physical land survey measurement."],
+            evidence_ids=[ev.evidence_id for ev in evidence_records],
             warnings=missing_recs,
+        ),
+        DossierSectionContent(
+            section_number=10,
+            code="SEC-10",
+            title="SECTION 10 — FINAL PURCHASE SUITABILITY AND DECISION INTELLIGENCE",
+            summary=(
+                f"**FINAL RECOMMENDATION:** **{suitability['recommendation']}** | "
+                f"**Suitability Score:** **{suitability['suitability_score']}/100** | "
+                f"{suitability['score_calculation_explanation']} "
+                "*(Documentary, analytical & geospatial screening report only — NOT a government title certificate or substitute for a qualified property advocate.)*"
+            ),
+            key_points=[
+                "Conditions Before Token Payment: " + "; ".join(suitability["conditions_before_token"]),
+                "Conditions Before Registration: " + "; ".join(suitability["conditions_before_registration"]),
+            ] + advocate_checklist,
+            table_rows=[
+                {
+                    "Suitability Pillar": k,
+                    "Score Awarded": v,
+                    "Max Weight": suitability["weights"][k],
+                }
+                for k, v in suitability["pillar_scores"].items()
+            ] + [
+                {
+                    "Suitability Pillar": f"Deduction · {d['pillar']}",
+                    "Score Awarded": f"-{d['points_deducted']}",
+                    "Max Weight": d["reason"],
+                }
+                for d in suitability["deduction_ledger"]
+            ],
+            warnings=[f"[{ov['code']}] {ov['reason']}" for ov in suitability["critical_overrides"]],
         ),
     ]
 
-    # Cross-section unified search index across all 27 sections
+    # Cross-section unified search index strictly over Sections 1..10 and Evidence Records
     search_index: List[Dict[str, object]] = []
-    for sec in sections:
+    for sec in sections_10:
         blob = " ".join([sec.title, sec.summary, *sec.key_points, *sec.warnings]).lower()
         search_index.append({"kind": "Section", "section_number": sec.section_number, "label": sec.title, "blob": blob})
     for ev in evidence_records:
-        search_index.append({"kind": "Evidence", "section_number": 22, "label": f"{ev.evidence_id} · {ev.source_document} p.{ev.page_number}", "blob": f"{ev.evidence_id} {ev.exact_passage} {ev.related_entity}".lower()})
+        search_index.append({"kind": "Evidence", "section_number": 9, "label": f"{ev.evidence_id} · {ev.source_document} p.{ev.page_number}", "blob": f"{ev.evidence_id} {ev.exact_passage} {ev.related_entity}".lower()})
 
     return {
         **base,
@@ -687,15 +807,19 @@ def build_25_section_investigation_dossier(
         "property_classification": prop_type,
         "state_regime": state_regime,
         "root_span_years": span_yrs,
-        "forensic_docs": [fd.model_dump() for fd in forensic_docs],
+        "forensic_docs": forensic_rows,
         "entity_profiles": [ep.model_dump() for ep in entities_profiles],
         "chain_events": [ce.model_dump() for ce in chain_events],
         "evidence_records": [ev.model_dump() for ev in evidence_records],
         "twelve_risk_items": [r.model_dump() for r in risk_items],
         "external_searches": [es.model_dump() for es in ext_records],
         "missing_doc_matrix": missing_doc_matrix,
-        "sections_27": [s.model_dump() for s in sections],
-        "sections_25": [s.model_dump() for s in sections],
+        "temporal_analysis": temporal_res,
+        "geospatial": geospatial_res,
+        "suitability": suitability,
+        "advocate_checklist": advocate_checklist,
+        "sections": [s.model_dump() for s in sections_10],
+        "sections_10": [s.model_dump() for s in sections_10],
         "search_index": search_index,
         "completeness_metrics": {
             "documents_processed": len(docs),
@@ -706,5 +830,23 @@ def build_25_section_investigation_dossier(
             "evidence_linked": len(evidence_records),
             "unresolved_inconsistencies": ex["unresolved_discrepancies"],
             "informational_unassessed_risks": sum(1 for r in risk_items if r.severity == "INFORMATIONAL"),
+            "evidence_coverage_pct": suitability["evidence_coverage_pct"],
+            "suitability_score": suitability["suitability_score"],
         },
     }
+
+
+def build_25_section_investigation_dossier(
+    session_res: SessionVerificationResult,
+    *,
+    lawyer_reviews: Optional[List[LawyerReviewRecord]] = None,
+    user_entered_overrides: Optional[Dict[str, str]] = None,
+    external_searches: Optional[List[ExternalSearchRecord]] = None,
+) -> Dict[str, Any]:
+    """Compatibility alias delegating directly to the canonical 10-Section Report Builder."""
+    return build_10_section_investigation_report(
+        session_res,
+        lawyer_reviews=lawyer_reviews,
+        user_entered_overrides=user_entered_overrides,
+        external_searches=external_searches,
+    )

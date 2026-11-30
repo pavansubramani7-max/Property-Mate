@@ -1,27 +1,14 @@
-"""11. Complete Reports — Calm, Full-Width 27-Section Property Intelligence Dossier & Exports."""
+"""11. Complete Reports — Canonical 10-Section Property Intelligence Report & Exports."""
 
 from __future__ import annotations
 
 import pandas as pd
 import streamlit as st
 
-from components.charts import (
-    build_discrepancy_severity_chart,
-    build_document_confidence_chart,
-    build_evidence_coverage_chart,
-    build_five_dimension_risk_radar,
-    build_historical_risk_timeline_chart,
-    build_twelve_dimension_risk_heatmap,
-)
-from components.graph_3d import (
-    build_3d_mortgage_graph_figure,
-    build_3d_ownership_graph_figure,
-    build_evidence_networkx_graph,
-    build_plotly_evidence_figure,
-)
 from core.privacy_manager import cleanup_session_temp_dir
+from geospatial.geospatial_engine import ScreeningBands
 from nlp.translator import SUPPORTED_LANGUAGES, translate_table_rows
-from reporting.dossier_builder import build_25_section_investigation_dossier
+from reporting.dossier_builder import build_10_section_investigation_report
 from reporting.intelligence_report_engine import (
     export_events_csv,
     export_evidence_register_xlsx,
@@ -75,7 +62,7 @@ lawyer_reviews = ws_repo.list_lawyer_reviews(ws_id)
 versions = ws_repo.list_report_versions(ws_id)
 next_version = (int(versions[0]["version_number"]) + 1) if versions else 1
 
-dossier = build_25_section_investigation_dossier(
+dossier = build_10_section_investigation_report(
     session_res,
     lawyer_reviews=lawyer_reviews,
     user_entered_overrides=user_overrides,
@@ -85,40 +72,49 @@ st.session_state.pm_investigation_dossier = dossier
 ex = dossier["executive_summary"]
 qc = dossier["quality_control"]
 comp = dossier["completeness_metrics"]
+suit = dossier["suitability"]
+geo = dossier["geospatial"]
 risk_idx = dossier["risk_index"] or compute_property_evidence_risk_index(session_res)
-sections_27 = dossier.get("sections_27", dossier["sections_25"])
+sections_10 = dossier["sections_10"]
 evidence_records = dossier["evidence_records"]
 
-# Clean Header Metadata + Investigation Outcome
+# Clean Header Metadata + Investigation Outcome + Suitability Banner
 outcome_txt = dossier["dossier_outcome"]
+rec_label = suit["recommendation"]
 st.caption(
     f"Investigation `{dossier['investigation_id']}` · Property Type: **{dossier['property_classification']}** · "
-    f"Regime: **{dossier['state_regime']}** · Outcome: **{outcome_txt}**"
+    f"Regime: **{dossier['state_regime']}** · Recommendation: **{rec_label}** ({suit['suitability_score']}/100)"
 )
-if "CRITICAL EVIDENCE MISSING" in outcome_txt or "INSUFFICIENT" in outcome_txt:
+if rec_label == "DO NOT PROCEED":
     st.error(
-        f"{outcome_txt} — Documentary verification status only; not a legal title certificate.",
-        title="Investigation Outcome",
+        f"**{rec_label} ({suit['suitability_score']}/100)** — {suit['score_calculation_explanation']} ({outcome_txt})",
+        title="Purchase Suitability Recommendation",
         icon=":material/gavel:",
+    )
+elif rec_label == "PROCEED":
+    st.success(
+        f"**{rec_label} ({suit['suitability_score']}/100)** — {suit['score_calculation_explanation']}",
+        title="Purchase Suitability Recommendation",
+        icon=":material/verified:",
     )
 else:
     st.warning(
-        f"{outcome_txt} — Documentary verification status only; not a legal title certificate.",
-        title="Investigation Outcome",
+        f"**{rec_label} ({suit['suitability_score']}/100)** — {suit['score_calculation_explanation']} ({outcome_txt})",
+        title="Purchase Suitability Recommendation",
         icon=":material/gavel:",
     )
 
-# Balanced 4-Column KPI Row (zero narrow 6-column crowding!)
+# Balanced 4-Column KPI Row
 summary_grid = st.grid(4, min_column_width=280, gap="small")
+summary_grid.metric("Suitability Score", f"{suit['suitability_score']}/100", delta=rec_label, border=True, height="stretch")
 summary_grid.metric("Documents Processed", f"{comp['documents_processed']} ({comp['pages_analysed']} pp.)", border=True, height="stretch")
-summary_grid.metric("Parties & Entities", str(comp["entities_identified"]), border=True, height="stretch")
-summary_grid.metric("Timeline Events", f"{comp['events_extracted']} ({comp['evidence_linked']} cited)", border=True, height="stretch")
-summary_grid.metric("Conflicts / Gaps", f"{comp['unresolved_inconsistencies']} / {ex['missing_records_count']}", border=True, height="stretch")
+summary_grid.metric("Evidence Coverage", f"{suit['evidence_coverage_pct']}%", border=True, height="stretch")
+summary_grid.metric("Conflicts / Missing", f"{comp['unresolved_inconsistencies']} / {ex['missing_records_count']}", border=True, height="stretch")
 
-# Clean Toolbar Row (Search + Language + Immediate PDF Export)
+# Clean Toolbar Row (Search + Language)
 report_controls = st.grid(4, min_column_width=280, gap="small")
 dossier_query = report_controls.text_input(
-    "Search across all 27 Dossier sections, parties, surveys & findings",
+    "Search across all 10 Report Sections, findings & evidence",
     placeholder="Search survey no., party, EVID-001, mortgage, Khata...",
     key="rep_unified_search",
 )
@@ -153,35 +149,25 @@ st.space("small")
 # =====================================================================
 # CALM FULL-WIDTH TABBED DOSSIER INTERFACE (Replaces cramped 3-strip layout)
 # =====================================================================
-tab_dossier, tab_analytics, tab_evidence, tab_exports = st.tabs(
+tab_dossier, tab_geo, tab_evidence, tab_exports = st.tabs(
     [
-        "Dossier",
-        "Analytics",
+        "10-Section Report",
+        "Geospatial & Suitability",
         "Evidence & Audit",
         "Exports",
     ]
 )
 
 with tab_dossier:
-    toc_groups = {
-        "All 27 Sections": list(range(1, 28)),
-        "01–05 · Identity & Parties": [1, 2, 3, 4, 5],
-        "06–11 · Title Chain & Authority": [6, 7, 8, 9, 10, 11],
-        "12–17 · Finance, Encumbrance & Disputes": [12, 13, 14, 15, 16, 17],
-        "18–21 · Revenue, Zoning & Survey": [18, 19, 20, 21],
-        "22–27 · Evidence, Risk, Missing Docs & Final": [22, 23, 24, 25, 26, 27],
-    }
-    f1, f2, f3 = st.columns([1.15, 1.0, 1.4], vertical_alignment="bottom")
-    chosen_group = f1.selectbox("Section Group", list(toc_groups.keys()), key="rep_toc_group")
-    allowed_sec_nums = set(toc_groups[chosen_group])
-    toc_jump = f2.selectbox(
-        "Highlight Section",
-        options=[s["section_number"] for s in sections_27],
-        format_func=lambda n: next(s["title"] for s in sections_27 if s["section_number"] == n),
+    f1, f2 = st.columns([1.2, 1.4], vertical_alignment="bottom")
+    toc_jump = f1.selectbox(
+        "Jump to Section (1–10)",
+        options=[0] + [s["section_number"] for s in sections_10],
+        format_func=lambda n: "All 10 Sections" if n == 0 else next(s["title"] for s in sections_10 if s["section_number"] == n),
         key="rep_toc_jump",
     )
-    sev_filter_rep = f3.pills(
-        "Risk Severity Filter",
+    sev_filter_rep = f2.pills(
+        "Risk Severity Filter (Section 09)",
         ["CRITICAL", "HIGH", "MODERATE", "LOW", "INFORMATIONAL"],
         selection_mode="multi",
         default=["CRITICAL", "HIGH", "MODERATE", "LOW", "INFORMATIONAL"],
@@ -190,14 +176,14 @@ with tab_dossier:
 
     q_l = dossier_query.strip().lower()
     rendered_any = False
-    for sec in sections_27:
-        if not q_l and sec["section_number"] not in allowed_sec_nums:
+    for sec in sections_10:
+        if not q_l and toc_jump != 0 and sec["section_number"] != toc_jump:
             continue
         blob = " ".join([sec["title"], sec["summary"], *sec.get("key_points", []), *sec.get("warnings", [])]).lower()
         if q_l and q_l not in blob and not any(q_l in str(r).lower() for r in sec.get("table_rows", [])):
             continue
         rendered_any = True
-        is_open = (sec["section_number"] == toc_jump) or (sec["section_number"] in {1, 24, 25, 27}) or bool(q_l)
+        is_open = (sec["section_number"] == toc_jump) or (sec["section_number"] in {1, 6, 9, 10}) or bool(q_l)
         do_tr_sec = chosen_report_lang != "English" and active_mode != "Original-language"
         sec_title_ui = (
             translate_for_ui(sec["title"], chosen_report_lang, translate_everything=translate_everything, use_neural=use_neural_pdf)
@@ -217,7 +203,7 @@ with tab_dossier:
                 kp_txt = translate_for_ui(kp, chosen_report_lang, translate_everything=translate_everything, use_neural=use_neural_pdf) if do_tr_sec else kp
                 st.markdown(f"- {kp_txt}")
             t_rows = sec.get("table_rows") or []
-            if sec["section_number"] == 24 and t_rows:
+            if sec["section_number"] == 9 and t_rows:
                 t_rows = [r for r in t_rows if str(r.get("severity", "")) in sev_filter_rep]
             if t_rows:
                 disp_rows = (
@@ -226,60 +212,33 @@ with tab_dossier:
                     else t_rows
                 )
                 st.dataframe(pd.DataFrame(disp_rows), hide_index=True, width="stretch", alt=sec["title"])
-            elif sec["section_number"] not in {1, 5, 6, 8, 9, 10, 12, 15, 17, 19, 20, 27}:
-                empty_msg = "No entries found in uploaded documents for this section."
-                st.caption(translate_for_ui(empty_msg, chosen_report_lang, translate_everything=translate_everything) if do_tr_sec else empty_msg)
     if not rendered_any:
         st.info(f"No sections matched search query `{dossier_query}`.")
 
-with tab_analytics:
-    st.subheader("Interactive 3D & Multidimensional Analytics")
-    viz_pick = st.selectbox(
-        "Select Investigation Analytical Chart",
+with tab_geo:
+    st.subheader("Geospatial Screening Map & Purchase Suitability Breakdown")
+    coords_ui = geo["coordinates"]
+    if coords_ui.get("warning"):
+        st.warning(coords_ui["warning"], icon=":material/location_off:")
+    if coords_ui.get("found") and coords_ui.get("lat") is not None:
+        st.caption(
+            f"Coordinates: **{coords_ui['lat']}, {coords_ui['lon']}** (`{coords_ui['validation_status']}`) — "
+            f"{coords_ui.get('boundary_disclaimer', '')}"
+        )
+        st.map(pd.DataFrame([{"lat": float(coords_ui["lat"]), "lon": float(coords_ui["lon"])}]))
+    if geo["geospatial_findings"]:
+        st.markdown("**Geographical Proximity Screening Findings**")
+        st.dataframe(pd.DataFrame(geo["geospatial_findings"]), hide_index=True, width="stretch", alt="Geospatial findings")
+    st.markdown("**7-Pillar Suitability Score Breakdown & Deduction Ledger**")
+    pillar_df = pd.DataFrame(
         [
-        "1. Ownership & Title-Chain Graph",
-            "2. Chronological Ownership & Event Timeline",
-        "3. Encumbrance & Mortgage Lifecycle",
-            "4. 12-Category Investigation Risk Heatmap",
-            "5. Investigation Completeness & Evidence Coverage",
-        "6. Evidence-to-Claim Knowledge Graph",
-            "7. 5-Pillar Risk Intelligence Radar",
-            "8. Property Identity Comparison Table",
-            "9. Document Extraction & Classification Confidence",
-            "10. Discrepancy & Verification Mix",
-        ],
-        key="rep_analytics_picker",
+            {"Pillar": k, "Awarded Score": v, "Max Weight": suit["weights"][k]}
+            for k, v in suit["pillar_scores"].items()
+        ]
     )
-    if viz_pick.startswith("1."):
-        is_3d_own = st.checkbox("Use 3D perspective", value=False, key="rep_own_3d_chk")
-        fig_o, _ = build_3d_ownership_graph_figure(session_res, dossier, is_3d=is_3d_own)
-        fig_o.update_layout(height=540)
-        st.plotly_chart(fig_o, width="stretch", alt="Ownership chain graph linking owners, source deeds, and title gaps")
-    elif viz_pick.startswith("2."):
-        st.plotly_chart(build_historical_risk_timeline_chart(dossier["events"]), width="stretch", alt="Chronological property ownership and evidence events")
-    elif viz_pick.startswith("3."):
-        is_3d_mort = st.checkbox("Use 3D perspective", value=False, key="rep_mort_3d_chk")
-        fig_m, _ = build_3d_mortgage_graph_figure(session_res, dossier, is_3d=is_3d_mort)
-        fig_m.update_layout(height=540)
-        st.plotly_chart(fig_m, width="stretch", alt="Mortgage lifecycle showing instruments, parties, and release evidence")
-    elif viz_pick.startswith("4."):
-        st.plotly_chart(build_twelve_dimension_risk_heatmap(dossier["twelve_risk_items"]), width="stretch", alt="Heatmap of twelve property risk categories by severity")
-    elif viz_pick.startswith("5."):
-        st.plotly_chart(build_evidence_coverage_chart(evidence_records, comp), width="stretch", alt="Document, entity, event, and evidence coverage counts")
-    elif viz_pick.startswith("6."):
-        graph_3d = st.checkbox("Use 3D perspective", value=False, key="rep_evidence_3d_chk")
-        G_ev = build_evidence_networkx_graph(session_res, risk_index=risk_idx)
-        fig_e, _ = build_plotly_evidence_figure(G_ev, is_3d=graph_3d)
-        fig_e.update_layout(height=540)
-        st.plotly_chart(fig_e, width="stretch", alt="Evidence graph linking source documents to extracted claims")
-    elif viz_pick.startswith("7."):
-        st.plotly_chart(build_five_dimension_risk_radar(dossier["five_dimension_risk"]), width="stretch", alt="Five-dimension property evidence risk radar")
-    elif viz_pick.startswith("8."):
-        st.dataframe(pd.DataFrame(dossier["property_identity_profile"]), hide_index=True, width="stretch", alt="Property Identity Comparison")
-    elif viz_pick.startswith("9."):
-        st.plotly_chart(build_document_confidence_chart(session_res), width="stretch", alt="Document classification and OCR confidence")
-    else:
-        st.plotly_chart(build_discrepancy_severity_chart(session_res), width="stretch", alt="Evidence findings, missing records, and verification mix")
+    st.dataframe(pillar_df, hide_index=True, width="stretch", alt="Suitability pillar breakdown")
+    if suit["deduction_ledger"]:
+        st.dataframe(pd.DataFrame(suit["deduction_ledger"]), hide_index=True, width="stretch", alt="Score deduction ledger")
 
 with tab_evidence:
     ev_left, ev_right = st.columns([1.2, 1.0], gap="large")
@@ -337,11 +296,11 @@ with tab_evidence:
                 st.info("No evidence records match active search filter.")
 
 with tab_exports:
-    st.subheader("Export Complete or Selected-Section Dossier")
+    st.subheader("Export Complete or Selected-Section 10-Section Report")
     export_sec_nums = st.multiselect(
-        "Select PDF sections (leave all selected for complete 27-section Dossier)",
-        options=[s["section_number"] for s in sections_27],
-        default=[s["section_number"] for s in sections_27],
+        "Select PDF sections (leave all selected for complete 10-Section Report)",
+        options=[s["section_number"] for s in sections_10],
+        default=[s["section_number"] for s in sections_10],
         format_func=lambda n: f"SEC-{n:02d}",
         key="rep_pdf_sec_select",
     )

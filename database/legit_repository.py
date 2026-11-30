@@ -423,3 +423,82 @@ class LegitRepository:
             conn.commit()
         finally:
             conn.close()
+
+    # --- Durable Investigation Jobs ---
+    def create_job(self, owner_username: str, *, stage_label: str = "Queued") -> Dict[str, Any]:
+        jid = f"job_{uuid.uuid4().hex[:10]}"
+        now = _utc_now()
+        conn = get_connection(self.db_path)
+        try:
+            conn.execute(
+                """
+                INSERT INTO investigation_jobs
+                (id, owner_username, status, progress_pct, stage_label, investigation_id, error_message, created_at, updated_at)
+                VALUES (?, ?, 'PENDING', 5, ?, '', '', ?, ?)
+                """,
+                (jid, owner_username, stage_label, now, now),
+            )
+            conn.commit()
+            return self.get_job(jid, owner_username) or {}
+        finally:
+            conn.close()
+
+    def update_job(
+        self,
+        job_id: str,
+        owner_username: str,
+        *,
+        status: str | None = None,
+        progress_pct: int | None = None,
+        stage_label: str | None = None,
+        investigation_id: str | None = None,
+        error_message: str | None = None,
+    ) -> Optional[Dict[str, Any]]:
+        existing = self.get_job(job_id, owner_username)
+        if not existing:
+            return None
+        conn = get_connection(self.db_path)
+        try:
+            conn.execute(
+                """
+                UPDATE investigation_jobs
+                SET status = ?, progress_pct = ?, stage_label = ?, investigation_id = ?, error_message = ?, updated_at = ?
+                WHERE id = ? AND owner_username = ?
+                """,
+                (
+                    status if status is not None else existing["status"],
+                    progress_pct if progress_pct is not None else existing["progress_pct"],
+                    stage_label if stage_label is not None else existing["stage_label"],
+                    investigation_id if investigation_id is not None else existing["investigation_id"],
+                    error_message if error_message is not None else existing["error_message"],
+                    _utc_now(),
+                    job_id,
+                    owner_username,
+                ),
+            )
+            conn.commit()
+            return self.get_job(job_id, owner_username)
+        finally:
+            conn.close()
+
+    def get_job(self, job_id: str, owner_username: str) -> Optional[Dict[str, Any]]:
+        conn = get_connection(self.db_path)
+        try:
+            row = conn.execute(
+                "SELECT * FROM investigation_jobs WHERE id = ? AND owner_username = ?",
+                (job_id, owner_username),
+            ).fetchone()
+            return dict(row) if row else None
+        finally:
+            conn.close()
+
+    def list_jobs(self, owner_username: str) -> List[Dict[str, Any]]:
+        conn = get_connection(self.db_path)
+        try:
+            rows = conn.execute(
+                "SELECT * FROM investigation_jobs WHERE owner_username = ? ORDER BY created_at DESC LIMIT 30",
+                (owner_username,),
+            ).fetchall()
+            return [dict(r) for r in rows]
+        finally:
+            conn.close()

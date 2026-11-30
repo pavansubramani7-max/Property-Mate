@@ -1,0 +1,14 @@
+{
+  "green_meadows": {
+    "lat": 12.9712,
+    "lon": 77.6495,
+    "locality": "Green Meadows Synthetic Layout",
+    "provenance": "Synthetic Test Fixture Coordinate"
+  },
+  "lakeview_enclave": {
+    "lat": 12.9345,
+    "lon": 77.6748,
+    "locality": "Lakeview Enclave Synthetic Corridor",
+    "provenance": "Synthetic Test Fixture Coordinate"
+  }
+}

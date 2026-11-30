@@ -1,0 +1,14 @@
+{
+  "suitability_score": 96.0,
+  "recommendation": "PROCEED WITH CAUTION",
+  "critical_overrides": [],
+  "temporal_anomalies": {
+    "missing_transactions": 0,
+    "impossible_date_sequences": 0,
+    "inconsistent_parties": 0,
+    "conflicting_survey_numbers": 0,
+    "duplicate_ownership_claims": 0,
+    "missing_mortgage_releases": 0,
+    "conflicting_property_measurements": 0
+  }
+}

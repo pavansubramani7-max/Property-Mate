@@ -102,7 +102,7 @@ def test_legit_ai_auth_tenant_isolation_upload_security_and_dossier() -> None:
     assert inv_res.status_code == 200
     inv = inv_res.json()["investigation"]
     inv_id = inv["investigation_id"]
-    assert len(inv["dossier"]["sections_27"]) == 27
+    assert len(inv["dossier"]["sections_10"]) == 10
 
     # User B cannot access user A's investigation
     assert client.get(f"/api/v1/investigations/{inv_id}", headers=b_hdrs).status_code == 404
@@ -121,7 +121,8 @@ def test_legit_ai_auth_tenant_isolation_upload_security_and_dossier() -> None:
     g_res = grounded.json()["result"]
     assert len(g_res["citations"]) >= 1
     assert g_res["calibrated_confidence"] > 0.7
-    assert "ownership_graph" in g_res["visual_payload"]
+    assert "suitability_breakdown" in g_res["visual_payload"]
+    assert "geospatial_map" in g_res["visual_payload"]
 
     # 6. SSE stream endpoint returns progressive tokens + complete payload
     sse = client.post(
@@ -152,3 +153,125 @@ def test_legit_ai_auth_tenant_isolation_upload_security_and_dossier() -> None:
     assert client.delete(f"/api/v1/investigations/{inv_id}", headers=a_hdrs).status_code == 200
     assert client.delete(f"/api/v1/conversations/{conv_id}", headers=a_hdrs).status_code == 200
     assert client.post("/api/v1/auth/logout", headers=a_hdrs).status_code == 200
+
+
+def test_part14_master_platform_gates_geospatial_suitability_and_synthetic_cases() -> None:
+    """Comprehensive Part 14 quality gates: 10 sections, Green Meadows vs Lakeview Enclave,
+    reversed/invalid/missing coordinates, GIS offline, jobs, model registry, and cloud opt-out.
+    """
+    from core.model_registry import get_model_registry_rows
+    from core.privacy_manager import cleanup_session_temp_dir
+    from core.workflow_manager import build_sample_sale_deed_pdf, run_verification_session
+    from geospatial.geospatial_engine import evaluate_geospatial_intelligence, extract_and_validate_coordinates
+    from reporting.dossier_builder import build_10_section_investigation_report
+
+    # 1. Model Registry honesty check: un-installed DL models must NOT report invented accuracy
+    rows = get_model_registry_rows()
+    by_id = {r["model_id"]: r for r in rows}
+    assert by_id["deed_classifier"]["dependencies_satisfied"] is True
+    assert by_id["deed_classifier"]["validation_accuracy"] is not None
+    if not by_id["layoutlmv3_adapter"]["dependencies_satisfied"]:
+        assert by_id["layoutlmv3_adapter"]["runtime_status"] == "REQUIRES_EXTERNAL_WEIGHTS_AND_DEPS"
+        assert by_id["layoutlmv3_adapter"]["validation_accuracy"] is None
+
+    # 2. Coordinate Validation Edge Cases: reversed lat/lon, invalid bounds, (0,0), missing, candidate unverified, GIS off
+    sid_geo = "test_part14_geo"
+    res_s, _, _ = run_verification_session(
+        session_id=sid_geo,
+        owner_username="demo_user",
+        uploaded_items=[("sample.pdf", build_sample_sale_deed_pdf(), "Sale Deed")],
+        documents_related=True,
+    )
+    try:
+        # Reversed India coords (lon placed as lat)
+        rev = extract_and_validate_coordinates(res_s.documents, override_lat=77.6408, override_lon=12.9784)
+        assert rev["found"] is False and rev["validation_status"] == "REVERSED_COORDINATES"
+        # Invalid out-of-range
+        inv_b = extract_and_validate_coordinates(res_s.documents, override_lat=199.5, override_lon=77.6)
+        assert inv_b["found"] is False and inv_b["validation_status"] == "INVALID_COORDINATES"
+        # Invalid zero
+        zero_b = extract_and_validate_coordinates(res_s.documents, override_lat=0.0, override_lon=0.0)
+        assert zero_b["found"] is False and zero_b["validation_status"] == "INVALID_COORDINATES"
+        # No coordinates found when document has no known locality centroid (Yelahanka is in sample, test clean empty list)
+        miss = extract_and_validate_coordinates([])
+        assert miss["found"] is False and miss["validation_status"] == "MISSING_COORDINATES"
+        # Candidate locality inferred -> explicitly marked UNVERIFIED
+        cand = extract_and_validate_coordinates(res_s.documents)
+        assert cand["validation_status"] == "CANDIDATE LOCATION — UNVERIFIED"
+        # GIS unavailable fallback
+        geo_off = evaluate_geospatial_intelligence(res_s, gis_available=False)
+        assert geo_off["gis_available"] is False
+        assert geo_off["geospatial_findings"][0]["verification_status"] == "GIS_UNAVAILABLE"
+    finally:
+        cleanup_session_temp_dir(sid_geo)
+
+    # 3. API Cases (Green Meadows Ideal vs Lakeview Enclave Defective) + Durable Job + Cloud Opt-Out
+    client = TestClient(fastapi_app)
+    login = client.post("/api/v1/auth/login", json={"username": "demo_user", "password": "User@PropertyMate1"})
+    assert login.status_code == 200
+    tok = login.json()["access_token"]
+    csrf = login.json()["csrf_token"]
+    hdrs = {"Authorization": f"Bearer {tok}", "X-CSRF-Token": csrf}
+
+    # Case A: Green Meadows (Ideal)
+    r_gm = client.post("/api/v1/cases/green_meadows", headers=hdrs)
+    assert r_gm.status_code == 200
+    d_gm = r_gm.json()["investigation"]["dossier"]
+    assert len(d_gm["sections_10"]) == 10
+    assert d_gm["suitability"]["suitability_score"] >= 85.0
+    assert d_gm["suitability"]["critical_alerts_count"] == 0
+    assert d_gm["temporal_analysis"]["anomaly_counts_by_type"]["inconsistent_parties"] == 0
+
+    # Case B: Lakeview Enclave (Defective High-Risk)
+    r_lv = client.post("/api/v1/cases/lakeview_enclave", headers=hdrs)
+    assert r_lv.status_code == 200
+    d_lv = r_lv.json()["investigation"]["dossier"]
+    assert len(d_lv["sections_10"]) == 10
+    assert d_lv["suitability"]["recommendation"] == "DO NOT PROCEED"
+    assert d_lv["suitability"]["suitability_score"] <= 35.0
+    anoms_lv = d_lv["temporal_analysis"]["anomaly_counts_by_type"]
+    assert anoms_lv["impossible_date_sequences"] >= 1
+    assert anoms_lv["conflicting_survey_numbers"] >= 1
+    assert anoms_lv["missing_mortgage_releases"] >= 1
+    assert anoms_lv["conflicting_property_measurements"] >= 1
+
+    # Background Job Upload + Cloud Opt-Out Verification
+    conv = client.post(
+        "/api/v1/conversations",
+        json={"title": "Part 14 Job Test", "external_ai_consent": False},
+        headers=hdrs,
+    ).json()["conversation"]
+    job_resp = client.post(
+        "/api/v1/jobs/investigate",
+        data={"preferred_language": "English", "conversation_id": conv["id"]},
+        files={"files": ("sample_deed.pdf", build_sample_sale_deed_pdf(), "application/pdf")},
+        headers=hdrs,
+    )
+    assert job_resp.status_code == 200
+    job_id = job_resp.json()["job"]["id"]
+    job_done = client.get(f"/api/v1/jobs/{job_id}", headers=hdrs)
+    assert job_done.status_code == 200
+    assert job_done.json()["job"]["status"] in {"PENDING", "RUNNING", "COMPLETED"}
+
+    # Cloud opt-out: must stay strictly on local CPU
+    ask_lv = client.post(
+        f"/api/v1/conversations/{conv['id']}/messages",
+        json={
+            "question": "Why has the purchase suitability score decreased and how far is the nearest lake?",
+            "answer_mode": "Combined Intelligence Mode",
+            "investigation_id": d_lv["investigation_id"],
+            "external_ai_consent": False,
+        },
+        headers=hdrs,
+    )
+    assert ask_lv.status_code == 200
+    ask_res = ask_lv.json()["result"]
+    assert ask_res["external_ai_consent"] is False
+    assert "Local" in ask_res["processing_location"]
+    assert "DO NOT PROCEED" in ask_res["markdown_answer"]
+
+    # Registry & Government Integrations Endpoints
+    assert client.get("/api/v1/models/registry").status_code == 200
+    assert len(client.get("/api/v1/geospatial/integrations").json()["integrations"]) >= 5
+
+    client.post("/api/v1/auth/logout", headers=hdrs)

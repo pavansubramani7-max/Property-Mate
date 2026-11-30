@@ -276,11 +276,10 @@ with st.sidebar:
 # Focused visible sidebar pages + hidden compatibility routes (keeps all st.switch_page routes & tests intact)
 NAV_SECTIONS = [
     ("Investigate", [
-        ("dashboard", "app_pages/dashboard.py", "Upload & Investigate", ":material/upload_file:", "Upload property files and run the 10-stage AI investigation.", "visible"),
-        ("complete_reports", "app_pages/analysis_report.py", "Intelligence Report", ":material/picture_as_pdf:", "27-section Property Intelligence Dossier & PDF export.", "visible"),
+        ("dashboard", "app_pages/dashboard.py", "Upload & Investigate", ":material/upload_file:", "Upload property files and run the 10-Section Property Investigation pipeline.", "visible"),
+        ("complete_reports", "app_pages/analysis_report.py", "Intelligence Report", ":material/picture_as_pdf:", "10-Section Property Intelligence Report, Suitability & Exports.", "visible"),
         ("ai_analysis", "app_pages/document_analysis.py", "Document Viewer", ":material/document_scanner:", "Multi-color event highlights, entities & translation.", "visible"),
-        ("property_intelligence", "app_pages/property_intelligence.py", "3D Knowledge Hub", ":material/hub:", "3D Ownership, Encumbrance, Spatial & Risk graphs.", "visible"),
-        ("ai_assistant", "app_pages/ai_assistant.py", "AI Assistant", ":material/smart_toy:", "Evidence-grounded property legal assistant.", "visible"),
+        ("ai_assistant", "app_pages/ai_assistant.py", "LEGIT AI Assistant", ":material/smart_toy:", "Evidence-grounded property legal assistant.", "visible"),
     ]),
     ("Governance", [
         ("language_centre", "app_pages/language_centre.py", "Language Centre", ":material/translate:", "Multilingual legal terminology & translation.", "visible"),
@@ -289,6 +288,7 @@ NAV_SECTIONS = [
         ("administration", "app_pages/admin_panel.py", "Administration", ":material/admin_panel_settings:", "Platform user & role administration.", "visible"),
     ]),
     ("Additional Tools", [
+        ("property_intelligence", "app_pages/property_intelligence.py", "Property Intelligence", ":material/analytics:", "Domain engines & spatial inspection.", "hidden"),
         ("upload_documents", "app_pages/home.py", "Batch Upload", ":material/cloud_upload:", "Batch multi-document uploader.", "hidden"),
         ("record_comparison", "app_pages/record_comparison.py", "Compare Documents", ":material/compare_arrows:", "Cross-document comparison.", "hidden"),
         ("chronology", "app_pages/chronology.py", "Chronology", ":material/timeline:", "Ownership & transaction chronology.", "hidden"),
