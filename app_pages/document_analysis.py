@@ -153,7 +153,7 @@ with st.expander("Interactive Property, Lake & Stormwater Drain Buffer Map", exp
             workspace_name=session_res.workspace_name or doc.filename,
             layers_enabled=map_layers,
         ),
-        height=490,
+        height=625,
         scrolling=False,
     )
 

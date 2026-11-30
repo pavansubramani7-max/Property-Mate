@@ -13,6 +13,7 @@ import {
   ExternalLink,
   FileSearch,
   Lock,
+  MapPin,
   Moon,
   Send,
   ShieldCheck,
@@ -21,11 +22,98 @@ import {
   Sun,
   UploadCloud,
 } from "lucide-react";
-import type { AnswerMode, LegitQueryResult } from "@/lib/types";
+import type { AnswerMode, FeasibilityResult, LegitQueryResult } from "@/lib/types";
 import { getCapabilities, streamPublicAsk } from "@/lib/api";
 import { FinancialChart } from "@/components/AnalyticsCharts";
+import PropertyMap from "@/components/PropertyMap";
 
 const HeroScene3D = dynamic(() => import("@/components/HeroScene3D"), { ssr: false });
+
+const DEMO_IDEAL_FEASIBILITY: FeasibilityResult = {
+  buy_score: 96.2,
+  verdict: "IDEAL / FEASIBLE TO PROCEED (SUBJECT TO ADVOCATE ORIGINAL VERIFICATION)",
+  verdict_band: "IDEAL",
+  ml_model_confidence: 0.94,
+  sub_scores: {
+    "Title & Legal Compliance": 98,
+    "Lake & Waterbody Buffer Safety": 100,
+    "Sewage / Stormwater Drain Safety": 100,
+    "Encumbrance & Debt Clarity": 94,
+    "Municipal / Govt Feasibility": 92,
+  },
+  coordinates: {
+    found: true,
+    lat: 12.9784,
+    lon: 77.6408,
+    provenance: "Extracted explicitly from Sale Deed (p.1)",
+    source_document: "01_Indiranagar_Sale_Deed_Ideal.pdf",
+    page_number: 1,
+  },
+  nearest_water_features: [
+    { name: "Ulsoor Lake", kind: "lake", lat: 12.9817, lon: 77.6197, buffer_alert_m: 300, severity: "HIGH", distance_meters: 2317 },
+    { name: "Shanti Nagar Drain", kind: "drain", lat: 12.9562, lon: 77.5978, buffer_alert_m: 300, severity: "CRITICAL", distance_meters: 5277 },
+  ],
+  alerts: [],
+  lake_alert_active: false,
+  drain_alert_active: false,
+  govt_alert_active: false,
+};
+
+const DEMO_RISKY_FEASIBILITY: FeasibilityResult = {
+  buy_score: 26.5,
+  verdict: "NOT FEASIBLE — CRITICAL LEGAL / LAKE / DRAIN RISKS (DO NOT PROCEED)",
+  verdict_band: "NOT_FEASIBLE",
+  ml_model_confidence: 0.91,
+  sub_scores: {
+    "Title & Legal Compliance": 22,
+    "Lake & Waterbody Buffer Safety": 12,
+    "Sewage / Stormwater Drain Safety": 14,
+    "Encumbrance & Debt Clarity": 35,
+    "Municipal / Govt Feasibility": 18,
+  },
+  coordinates: {
+    found: true,
+    lat: 12.9279,
+    lon: 77.6762,
+    provenance: "Extracted explicitly from Deed & Notice (p.1)",
+    source_document: "01_Bellandur_Yamalur_Deed_NonIdeal.pdf",
+    page_number: 1,
+  },
+  nearest_water_features: [
+    { name: "Yamalur Wetland Fringe", kind: "lake", lat: 12.9279, lon: 77.6762, buffer_alert_m: 500, severity: "CRITICAL", distance_meters: 0 },
+    { name: "Bellandur Lake", kind: "lake", lat: 12.9352, lon: 77.668, buffer_alert_m: 450, severity: "CRITICAL", distance_meters: 1203 },
+    { name: "KC Sewage Valley", kind: "drain", lat: 12.931, lon: 77.651, buffer_alert_m: 450, severity: "CRITICAL", distance_meters: 2750 },
+  ],
+  alerts: [
+    {
+      category: "LAKE_BUFFER_ALERT",
+      severity: "CRITICAL",
+      title: "Lake Buffer Alert: Within 0m of Yamalur Wetland Fringe",
+      message: "Parcel coordinates sit directly inside NGT 30m-75m lake buffer & Bellandur flood catchment.",
+      source_document: "01_Bellandur_Yamalur_Deed_NonIdeal.pdf",
+      page_number: 1,
+    },
+    {
+      category: "SEWAGE_DRAIN_TEXT_ALERT",
+      severity: "CRITICAL",
+      title: "Stormwater / Sewage Drain Buffer Risk",
+      message: "Primary stormwater drain & open sewage drainage channel abuts the southern edge.",
+      source_document: "02_Bellandur_BKhata_DrainNotice_NonIdeal.pdf",
+      page_number: 1,
+    },
+    {
+      category: "GOVT_REGULATORY_ALERT",
+      severity: "CRITICAL",
+      title: "Unconverted B-Khata & Demolition Notice",
+      message: "B-Khata without DC conversion flagged with active civil suit O.S. No. 412/2024.",
+      source_document: "03_Bellandur_Mortgage_Suit_EC_NonIdeal.pdf",
+      page_number: 1,
+    },
+  ],
+  lake_alert_active: true,
+  drain_alert_active: true,
+  govt_alert_active: true,
+};
 
 const EXAMPLE_PROMPTS = [
   "What is the difference between Sale Deed and Agreement of Sale under Section 54?",
@@ -51,6 +139,7 @@ const PUBLIC_MODES: AnswerMode[] = [
 
 export default function LandingPage() {
   const [isLight, setIsLight] = useState(false);
+  const [geoSample, setGeoSample] = useState<"ideal" | "risky">("risky");
   const [prompt, setPrompt] = useState("");
   const [mode, setMode] = useState<AnswerMode>("Combined Intelligence Mode");
   const [language, setLanguage] = useState("English");
@@ -334,6 +423,51 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* Interactive Geospatial & Buffer Map Hub Showcase */}
+      <section className="mx-auto max-w-6xl px-4 sm:px-6 pt-12 pb-2 space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/10 px-3 py-0.5 text-[11px] font-bold uppercase tracking-widest text-amber-300">
+              <MapPin className="h-3.5 w-3.5" /> Interactive HiDPI GIS Engine
+            </span>
+            <h2 className="mt-2 text-2xl sm:text-3xl font-bold text-white">
+              Geospatial &amp; Buffer Map Hub
+            </h2>
+            <p className="mt-1 text-sm text-slate-300 max-w-2xl">
+              Switch basemaps, pan &amp; zoom, inspect distance vectors, and compare an Ideal Approved Indiranagar site
+              against a Bellandur Lake + Sewage Drain restricted parcel.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setGeoSample("ideal")}
+              className={`rounded-xl px-4 py-2 text-xs font-bold border transition ${
+                geoSample === "ideal"
+                  ? "border-emerald-400 bg-emerald-500/20 text-emerald-200"
+                  : "border-slate-700 bg-navy-900 text-slate-300 hover:border-emerald-500/50"
+              }`}
+            >
+              Ideal Sample (Indiranagar · 96/100)
+            </button>
+            <button
+              onClick={() => setGeoSample("risky")}
+              className={`rounded-xl px-4 py-2 text-xs font-bold border transition ${
+                geoSample === "risky"
+                  ? "border-red-400 bg-red-500/20 text-red-200"
+                  : "border-slate-700 bg-navy-900 text-slate-300 hover:border-red-500/50"
+              }`}
+            >
+              Non-Ideal Risk (Bellandur Lake/Drain · 26/100)
+            </button>
+          </div>
+        </div>
+
+        <PropertyMap
+          feasibility={geoSample === "ideal" ? DEMO_IDEAL_FEASIBILITY : DEMO_RISKY_FEASIBILITY}
+          title={geoSample === "ideal" ? "Indiranagar Approved A-Khata Parcel" : "Yamalur / Bellandur High-Risk Parcel"}
+        />
+      </section>
+
       {/* Capabilities & Report Previews */}
       <section className="mx-auto max-w-6xl px-4 sm:px-6 py-14 grid gap-6 md:grid-cols-3">
         {[
@@ -344,8 +478,8 @@ export default function LandingPage() {
           },
           {
             icon: FileSearch,
-            title: "27-Section Property Dossier",
-            desc: "Drop Sale Deeds, Mother Deeds, Khata, EC, or RTCs inside chat to extract chains of title, 12 risk scores, timelines, and multi-format exports.",
+            title: "7-Section Dossier & Buy-Feasibility Maps",
+            desc: "Drop Sale Deeds, Mother Deeds, Khata, or ECs inside chat to score Buy-Feasibility (0–100), extract Lat/Lon coordinates, check Lake & Sewage Drains, and export reports.",
           },
           {
             icon: ShieldCheck,

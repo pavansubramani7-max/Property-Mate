@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
 from components.charts import (
@@ -12,6 +13,7 @@ from components.charts import (
 )
 from components.property_3d import build_3d_property_spatial_figure
 from components.property_map import render_interactive_property_map_html
+from components.theme import FONT_FAMILY, PALETTE, style_plotly_figure
 from core.knowledge_graph import build_property_knowledge_graph
 from utils.ui_helpers import translate_for_ui
 from utils.visual_3d import render_3d_risk_scene_html
@@ -55,36 +57,102 @@ tabs = st.tabs(
 
 with tabs[0]:
     st.caption(
-        "Geospatial Parcel Map with Lake & Primary Stormwater/Sewage Drain red buffer corridors, extracted Lat/Lon coordinates, "
-        "and regulatory alerts."
+        "Interactive HiDPI Pro GIS Map with Basemap Switcher (Obsidian / Satellite Night / Flood Matrix / Cadastral), "
+        "Pan & Zoom, Lake & Primary Stormwater/Sewage Drain Red Buffers, and Buy-Feasibility Clearance Charts."
     )
     coords_pi = feas_pi.get("coordinates", {})
-    pc1, pc2, pc3 = st.columns([1.0, 1.0, 2.0], vertical_alignment="bottom")
-    pi_ov = pc1.checkbox("Test Custom Coordinates", value=not bool(coords_pi.get("found")), key="pi_map_ov")
-    pi_lat = pc1.number_input("Latitude", value=float(coords_pi["lat"]) if coords_pi.get("found") and coords_pi.get("lat") is not None else 12.9784, format="%.5f", key="pi_lat", disabled=not pi_ov)
-    pi_lon = pc2.number_input("Longitude", value=float(coords_pi["lon"]) if coords_pi.get("found") and coords_pi.get("lon") is not None else 77.6408, format="%.5f", key="pi_lon", disabled=not pi_ov)
-    pi_layers = pc3.pills(
-        "Map Overlays",
-        ["Risk", "Boundary", "Connectivity", "Utility"],
-        selection_mode="multi",
-        default=["Risk", "Boundary", "Connectivity", "Utility"],
-        key="pi_map_layers",
-    ) or ["Risk", "Boundary", "Connectivity", "Utility"]
+    presets = {
+        "Document / Default Coordinates": (
+            float(coords_pi["lat"]) if coords_pi.get("found") and coords_pi.get("lat") is not None else 12.9784,
+            float(coords_pi["lon"]) if coords_pi.get("found") and coords_pi.get("lon") is not None else 77.6408,
+        ),
+        "Indiranagar Approved Site (12.9784, 77.6408)": (12.9784, 77.6408),
+        "Bellandur / Yamalur Lake Buffer (12.9279, 77.6762)": (12.9279, 77.6762),
+        "Shanti Nagar Drain Zone (12.9562, 77.5978)": (12.9562, 77.5978),
+        "Ulsoor Lake Fringe (12.9817, 77.6197)": (12.9817, 77.6197),
+    }
+
+    pc0, pc1, pc2, pc3 = st.columns([1.6, 0.9, 0.9, 1.3], vertical_alignment="bottom")
+    preset_pick = pc0.selectbox("Quick Locality Probe", list(presets.keys()), key="pi_loc_preset")
+    p_lat, p_lon = presets[preset_pick]
+    use_preset_ov = preset_pick != "Document / Default Coordinates"
+    pi_ov = pc3.checkbox("Manual Lat/Lon Override", value=use_preset_ov, key="pi_map_ov")
+    pi_lat = pc1.number_input("Latitude", value=p_lat, format="%.5f", key="pi_lat", disabled=not (pi_ov or use_preset_ov))
+    pi_lon = pc2.number_input("Longitude", value=p_lon, format="%.5f", key="pi_lon", disabled=not (pi_ov or use_preset_ov))
 
     active_feas_pi = evaluate_property_buy_feasibility(
         session_res,
-        override_lat=pi_lat if pi_ov else None,
-        override_lon=pi_lon if pi_ov else None,
+        override_lat=pi_lat if (pi_ov or use_preset_ov) else None,
+        override_lon=pi_lon if (pi_ov or use_preset_ov) else None,
     )
     st.components.v1.html(
         render_interactive_property_map_html(
             active_feas_pi,
             workspace_name=session_res.workspace_name or "Parcel",
-            layers_enabled=pi_layers,
         ),
-        height=510,
+        height=625,
         scrolling=False,
     )
+
+    g_left, g_right = st.columns(2, gap="medium")
+    with g_left:
+        wf_list = active_feas_pi.get("nearest_water_features", [])
+        if wf_list:
+            names = [f["name"][:22] for f in wf_list][::-1]
+            dists = [float(f["distance_meters"]) for f in wf_list][::-1]
+            lims = [float(f["buffer_alert_m"]) for f in wf_list][::-1]
+            bar_cols = [PALETTE["red"] if d <= lm else PALETTE["green"] for d, lm in zip(dists, lims)]
+            fig_clr = go.Figure()
+            fig_clr.add_trace(
+                go.Bar(
+                    y=names,
+                    x=dists,
+                    orientation="h",
+                    name="Actual Distance (m)",
+                    marker_color=bar_cols,
+                    text=[f"{d:.0f}m" for d in dists],
+                    textposition="outside",
+                )
+            )
+            fig_clr.add_trace(
+                go.Scatter(
+                    y=names,
+                    x=lims,
+                    mode="markers",
+                    name="Buffer Limit (m)",
+                    marker=dict(symbol="diamond", size=11, color=PALETTE["gold"], line=dict(width=1.5, color="#FFFFFF")),
+                )
+            )
+            style_plotly_figure(fig_clr, title="Waterbody & Drain Safe-Clearance (m)", height=360)
+            fig_clr.update_xaxes(title="Distance from Subject Parcel (meters)")
+            st.plotly_chart(fig_clr, width="stretch", alt="Distance vs buffer clearance chart")
+
+    with g_right:
+        subs = active_feas_pi.get("sub_scores", {})
+        if subs:
+            cats = list(subs.keys())
+            vals = [float(v) for v in subs.values()]
+            fig_rad = go.Figure(
+                go.Scatterpolar(
+                    r=vals + [vals[0]],
+                    theta=cats + [cats[0]],
+                    fill="toself",
+                    fillcolor="rgba(226, 183, 86, 0.20)",
+                    line=dict(color=PALETTE["gold"], width=2.8),
+                    marker=dict(color=PALETTE["teal"], size=8),
+                )
+            )
+            style_plotly_figure(fig_rad, title=f"Buy-Feasibility 5-Pillar Profile ({active_feas_pi['buy_score']}/100)", height=360)
+            fig_rad.update_layout(
+                polar=dict(
+                    bgcolor="rgba(11, 17, 30, 0.96)",
+                    radialaxis=dict(visible=True, range=[0, 100], gridcolor=PALETTE["grid"], tickfont=dict(family=FONT_FAMILY, size=11, color=PALETTE["muted"])),
+                    angularaxis=dict(gridcolor=PALETTE["grid"], tickfont=dict(family=FONT_FAMILY, size=12, color=PALETTE["text"])),
+                ),
+                showlegend=False,
+            )
+            st.plotly_chart(fig_rad, width="stretch", alt="Buy feasibility five pillar profile")
+
     if active_feas_pi.get("alerts"):
         for al in active_feas_pi["alerts"]:
             st.error(f"**{al['title']}** — {al['message']}", icon=":material/warning:")

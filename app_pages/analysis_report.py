@@ -274,7 +274,7 @@ with tab_maps:
             workspace_name=ws_name,
             layers_enabled=map_layers,
         ),
-        height=510,
+        height=625,
         scrolling=False,
     )
 
