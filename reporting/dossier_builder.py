@@ -25,6 +25,7 @@ from database.dossier_models import (
 )
 from database.models import DocumentAnalysisResult, LawyerReviewRecord, SessionVerificationResult
 from reporting.intelligence_report_engine import NOT_AVAILABLE, build_21_section_intelligence_report
+from validation.feasibility_engine import evaluate_property_buy_feasibility
 
 _SEVERITY_WEIGHT = {
     "CRITICAL": 4,
@@ -680,6 +681,118 @@ def build_25_section_investigation_dossier(
     for ev in evidence_records:
         search_index.append({"kind": "Evidence", "section_number": 22, "label": f"{ev.evidence_id} · {ev.source_document} p.{ev.page_number}", "blob": f"{ev.evidence_id} {ev.exact_passage} {ev.related_entity}".lower()})
 
+    feasibility = evaluate_property_buy_feasibility(session_res)
+    coords = feasibility["coordinates"]
+    coord_text = (
+        f"Latitude `{coords['lat']}`, Longitude `{coords['lon']}` ({coords['provenance']})"
+        if coords.get("found")
+        else "No latitude/longitude coordinates detected in supplied pages (enter manually on Map tab to probe lake & drain buffers)."
+    )
+
+    sections_7: List[DossierSectionContent] = [
+        DossierSectionContent(
+            section_number=1,
+            code="M-01",
+            title="1. Executive Buy-Feasibility Verdict & Decision",
+            summary=(
+                f"**Buy-Feasibility Score: {feasibility['buy_score']}/100 ({feasibility['verdict_band']})** — "
+                f"{feasibility['verdict']}. Analysed {len(docs)} document(s) ({sum(d.page_count for d in docs)} pages); "
+                f"Dossier Classification: `{outcome}`."
+            ),
+            key_points=[
+                f"{k}: {v}/100" for k, v in feasibility["sub_scores"].items()
+            ] + [f"ML Document Classifier Mean Confidence: {round(feasibility['ml_model_confidence'] * 100, 1)}%"],
+            warnings=[f"[{a['severity']}] {a['title']}" for a in feasibility["alerts"][:6]],
+        ),
+        DossierSectionContent(
+            section_number=2,
+            code="M-02",
+            title="2. Geospatial Location, Lake & Stormwater Drain Safety",
+            summary=(
+                f"**Coordinates:** {coord_text}. "
+                f"Lake Alert: **{'ACTIVE' if feasibility['lake_alert_active'] else 'CLEAR'}** | "
+                f"Sewage/Drain Alert: **{'ACTIVE' if feasibility['drain_alert_active'] else 'CLEAR'}** | "
+                f"Govt/Khata Alert: **{'ACTIVE' if feasibility['govt_alert_active'] else 'CLEAR'}**."
+            ),
+            key_points=[
+                f"{wf['name']} ({wf['kind'].title()}): {wf['distance_meters']}m away (Alert radius <= {wf['buffer_alert_m']}m)"
+                for wf in feasibility["nearest_water_features"][:4]
+            ] or ["Add Lat/Lon coordinates on the Property Map tab to compute exact lake & stormwater drain buffer distances."],
+            table_rows=base["property_identity_profile"],
+            warnings=[a["message"] for a in feasibility["alerts"] if "LAKE" in a["category"] or "DRAIN" in a["category"]],
+        ),
+        DossierSectionContent(
+            section_number=3,
+            code="M-03",
+            title="3. Ownership, Root of Title & Chronological Chain",
+            summary=(
+                f"Property Type: **{prop_type}** | Current Claimants/Buyers: **{ex['owners_buyers']}** | "
+                f"Sellers/Prior Holders: **{ex['sellers_previous']}**. "
+                + (
+                    f"Root span across uploaded records: **{span_yrs} year(s) ({min_yr}–{max_yr})**."
+                    if span_yrs is not None else "Insufficient historical link deeds for a 30-year chain."
+                )
+            ),
+            key_points=sections[8].warnings + sections[9].key_points + (
+                [sections[8].summary, sections[9].summary]
+            ),
+            table_rows=[ce.model_dump() for ce in chain_events],
+            warnings=sections[5].warnings + sections[8].warnings,
+        ),
+        DossierSectionContent(
+            section_number=4,
+            code="M-04",
+            title="4. Municipal Khata, Zoning, Taxes & Government Approvals",
+            summary=(
+                f"Regime: **{state_regime}** | Zoning/Conversion Signals: {', '.join(zoning_hits) if zoning_hits else 'None extracted'} | "
+                f"Govt/Restriction Signals: {', '.join(govt_hits) if govt_hits else 'None extracted'}."
+            ),
+            key_points=[
+                sections[17].summary,
+                sections[18].summary,
+                sections[19].summary,
+            ],
+            table_rows=base["khata_rows"],
+            warnings=[a["message"] for a in feasibility["alerts"] if "GOVT" in a["category"]],
+        ),
+        DossierSectionContent(
+            section_number=5,
+            code="M-05",
+            title="5. Encumbrances, Loans, Litigation & Financial Terms",
+            summary=(
+                f"Consideration / Value: **{ex['consideration_amount']}** | "
+                f"Encumbrance Status: **{ex['encumbrance_status']}** | "
+                f"Active Suit/Mortgage Alerts: {sum(1 for a in feasibility['alerts'] if 'LEGAL' in a['category'] or 'ENCUMBRANCE' in a['category'])}."
+            ),
+            table_rows=(base["mortgage_rows"] or []) + (base["litigation_rows"] or []),
+            warnings=[a["message"] for a in feasibility["alerts"] if "LEGAL" in a["category"] or "ENCUMBRANCE" in a["category"]],
+        ),
+        DossierSectionContent(
+            section_number=6,
+            code="M-06",
+            title="6. Parties, Document Forensics, Discrepancies & Missing Records",
+            summary=(
+                f"Extracted {len(entities_profiles)} party record(s), {len(base['all_findings'])} page-level discrepancy flag(s), "
+                f"and {len(missing_doc_matrix)} missing recommended support document(s)."
+            ),
+            table_rows=(base["all_findings"][:20] if base["all_findings"] else missing_doc_matrix),
+            warnings=[cf.summary for cf in base["cross_findings"] if cf.status.value in {"potential_error", "review"}] + missing_recs[:4],
+        ),
+        DossierSectionContent(
+            section_number=7,
+            code="M-07",
+            title="7. Evidence Citations, 12-Category Risk & Buyer Action Plan",
+            summary=(
+                f"{len(evidence_records)} exact document+page Evidence Citation(s) recorded across {len(ext_records)} registry verification checks. "
+                "Documentary review is NOT a legal title certificate — complete physical survey & SRO/eCourts checks prior to payment."
+            ),
+            key_points=base["buyer_questions"] or ["Verify original registered deeds, 15-30 yr EC, A-Khata/RERA/DC Conversion, and physical boundary survey."],
+            table_rows=[r.model_dump() for r in risk_items],
+            evidence_ids=[ev.evidence_id for ev in evidence_records],
+            warnings=missing_recs,
+        ),
+    ]
+
     return {
         **base,
         "investigation_id": inv_id,
@@ -687,6 +800,7 @@ def build_25_section_investigation_dossier(
         "property_classification": prop_type,
         "state_regime": state_regime,
         "root_span_years": span_yrs,
+        "feasibility": feasibility,
         "forensic_docs": [fd.model_dump() for fd in forensic_docs],
         "entity_profiles": [ep.model_dump() for ep in entities_profiles],
         "chain_events": [ce.model_dump() for ce in chain_events],
@@ -694,6 +808,7 @@ def build_25_section_investigation_dossier(
         "twelve_risk_items": [r.model_dump() for r in risk_items],
         "external_searches": [es.model_dump() for es in ext_records],
         "missing_doc_matrix": missing_doc_matrix,
+        "sections_7": [s.model_dump() for s in sections_7],
         "sections_27": [s.model_dump() for s in sections],
         "sections_25": [s.model_dump() for s in sections],
         "search_index": search_index,

@@ -357,3 +357,207 @@ def build_sample_sale_deed_pdf() -> bytes:
     c.showPage()
     c.save()
     return buf.getvalue()
+
+
+def _render_bundle_pdf(title: str, page_blocks: List[Tuple[str, List[str]]]) -> bytes:
+    """Render a multi-page sample property PDF in memory via ReportLab."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.pdfgen import canvas
+
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=A4)
+    _w, h = A4
+    for idx, (subtitle, lines) in enumerate(page_blocks):
+        c.setFont("Helvetica-Bold", 13)
+        c.drawString(48, h - 50, title if idx == 0 else subtitle)
+        if idx == 0 and subtitle:
+            c.setFont("Helvetica-Bold", 10.5)
+            c.drawString(48, h - 70, subtitle)
+            y = h - 96
+        else:
+            y = h - 82
+        c.setFont("Helvetica", 10.2)
+        for line in lines:
+            c.drawString(48, y, line)
+            y -= 18
+            if y < 60:
+                break
+        c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
+def build_ideal_property_bundle() -> List[Tuple[str, bytes, str]]:
+    """Build an IDEAL verified multi-document Bengaluru residential bundle (Score >= 75, Zero Lake/Drain Risk)."""
+    deed_pdf = _render_bundle_pdf(
+        "DEED OF ABSOLUTE SALE — APPROVED A-KHATA RESIDENTIAL SITE",
+        [
+            (
+                "Registration & Title Chain Particulars",
+                [
+                    "Document Date: 18-08-2025",
+                    "Registration No: BNG-IND-2025-8812",
+                    "Registration Date: 20-08-2025",
+                    "Sub-Registrar Office: Indiranagar, Bengaluru East",
+                    "Seller: Arjun Deshmukh",
+                    "Buyer: Meera Krishnan",
+                    "Previous Owner: Prabhakar Nair (Mother Deed Reg No. BNG-1992-1120 dated 14-05-1992)",
+                    "Khata Number: BBMP-A-45201 (A-Khata)",
+                    "DC Conversion Order: ALN-SR-1991-88 (Residential Approved)",
+                    "Sale Consideration: Rs. 1,45,00,000/-",
+                    "Property Extent: 2,400 sq. ft.",
+                    "Survey No. 45/2",
+                    "Latitude: 12.9784, Longitude: 77.6408",
+                    "Village: Indiranagar HAL 2nd Stage",
+                    "Taluk: Bengaluru East",
+                    "District: Bengaluru Urban",
+                    "THIS DEED OF ABSOLUTE SALE is executed in pursuance of Section 54 of the",
+                    "Transfer of Property Act, 1882 and Section 17 of the Registration Act, 1908.",
+                    "The Seller conveys clear marketable residential title free of charges and mortgages.",
+                    "North: 40 Feet BBMP Road | South: Site No. 19 | East: Site No. 17 | West: Park",
+                    "Witness 1: Raghavendra Rao | Witness 2: Sunitha Menon",
+                ],
+            ),
+        ],
+    )
+    khata_pdf = _render_bundle_pdf(
+        "BBMP A-KHATA EXTRACT & PROPERTY TAX PAID RECEIPT (2025-26)",
+        [
+            (
+                "Municipal Revenue Assessment Record",
+                [
+                    "Document Date: 05-08-2025",
+                    "Registration No: BNG-IND-2025-8812",
+                    "Sub-Registrar Office: Indiranagar, Bengaluru East",
+                    "Owner Name: Arjun Deshmukh",
+                    "Buyer Reference: Meera Krishnan",
+                    "Khata Number: BBMP-A-45201 (A-Khata)",
+                    "Municipal PID: 080-W0142-45",
+                    "Survey No. 45/2",
+                    "Property Extent: 2,400 sq. ft.",
+                    "Village: Indiranagar HAL 2nd Stage",
+                    "Taluk: Bengaluru East",
+                    "District: Bengaluru Urban",
+                    "Latitude: 12.9784, Longitude: 77.6408",
+                    "Property Type: BDA Approved Urban Residential A-Khata Plot",
+                    "Building Plan Sanction & Occupancy Certificate verified on record.",
+                    "Annual Municipal Property Tax Paid: Rs. 18,450/- (Up to 2025-26 Nil Arrears).",
+                    "Certified Copy issued by Assistant Revenue Officer, BBMP Ward 80.",
+                ],
+            ),
+        ],
+    )
+    ec_pdf = _render_bundle_pdf(
+        "ENCUMBRANCE CERTIFICATE (FORM 16 — NIL ENCUMBRANCE 1992 TO 2025)",
+        [
+            (
+                "33-Year Encumbrance Search Extract",
+                [
+                    "Document Date: 16-08-2025",
+                    "Registration No: BNG-IND-2025-8812",
+                    "Sub-Registrar Office: Indiranagar, Bengaluru East",
+                    "Seller: Arjun Deshmukh",
+                    "Buyer: Meera Krishnan",
+                    "Previous Owner: Prabhakar Nair",
+                    "Khata Number: BBMP-A-45201 (A-Khata)",
+                    "Survey No. 45/2",
+                    "Property Extent: 2,400 sq. ft.",
+                    "Village: Indiranagar HAL 2nd Stage",
+                    "Taluk: Bengaluru East",
+                    "District: Bengaluru Urban",
+                    "Latitude: 12.9784, Longitude: 77.6408",
+                    "Entry 1 (14-05-1992): Sale Deed Reg BNG-1992-1120 Prabhakar Nair.",
+                    "Entry 2 (10-03-2012): Sale Deed Reg BNG-2012-3044 Arjun Deshmukh.",
+                    "Nil Active Encumbrances, Zero Mortgage Charge, Zero Court Attachment.",
+                    "Verified Form 16 Certificate for continuous 33-year search period.",
+                ],
+            ),
+        ],
+    )
+    return [
+        ("01_Indiranagar_Sale_Deed_Ideal.pdf", deed_pdf, "Sale Deed"),
+        ("02_Indiranagar_BBMP_A_Khata_Ideal.pdf", khata_pdf, "Khata Extract"),
+        ("03_Indiranagar_Nil_EC_33Yr_Ideal.pdf", ec_pdf, "Encumbrance Certificate (EC)"),
+    ]
+
+
+def build_non_ideal_property_bundle() -> List[Tuple[str, bytes, str]]:
+    """Build a NON-IDEAL high-risk property bundle (Lake + Drain buffer, B-Khata, Mortgage & Civil Suit)."""
+    deed_pdf = _render_bundle_pdf(
+        "AGREEMENT & SALE DEED — BELLANDUR LAKE / YAMALUR CORRIDOR (HIGH RISK)",
+        [
+            (
+                "Schedule & Legal Risk Particulars",
+                [
+                    "Document Date: 09-09-2025",
+                    "Registration No: BNG-BLR-2025-9931",
+                    "Sub-Registrar Office: Mahadevapura, Bengaluru East",
+                    "Seller: Suresh Gowda",
+                    "Buyer: Karthik Narayan",
+                    "Previous Owner: M. Narasimha Murthy",
+                    "Khata Number: BBMP-B-99412 (B-Khata without DC conversion)",
+                    "Sale Consideration: Rs. 58,00,000/-",
+                    "Property Extent: 1,500 sq. ft.",
+                    "Survey No. 88/2",
+                    "Latitude: 12.9279, Longitude: 77.6762",
+                    "Village: Yamalur (Bellandur Lake Catchment)",
+                    "Taluk: Bengaluru East",
+                    "District: Bengaluru Urban",
+                    "Warning Note: Schedule parcel abuts Bellandur Lake Buffer Zone and wetland fringe.",
+                    "Southern edge touches Primary Stormwater Drain and open sewage drainage channel.",
+                    "Civil Suit O.S. No. 412/2024 pending before City Civil Court regarding boundary overlap.",
+                    "Typographical Seller variation on Schedule page: Seller: Suresh Gowdaa.",
+                    "North: Lakebed Nala | South: Primary Stormwater Drain | East: Survey No. 88/5 | West: Mud Road",
+                ],
+            ),
+        ],
+    )
+    khata_pdf = _render_bundle_pdf(
+        "REVENUE EXTRACT — UNCONVERTED B-KHATA & STORMWATER NOTICE",
+        [
+            (
+                "Municipal Notice & Revenue Extract",
+                [
+                    "Document Date: 02-09-2025",
+                    "Registration No: BNG-BLR-2025-9931",
+                    "Owner Name: Suresh Gowda",
+                    "Khata Number: BBMP-B-99412 (B-Khata)",
+                    "Survey No. 88/5",
+                    "Property Extent: 1,350 sq. ft.",
+                    "Village: Bellandur",
+                    "Taluk: Bengaluru South",
+                    "District: Bengaluru Urban",
+                    "Latitude: 12.9279, Longitude: 77.6762",
+                    "Status: B-Khata Unconverted Agricultural Land (conversion pending, without DC conversion).",
+                    "Encroachment notice issued near rajakaluve / lake buffer and open sewage stormwater drain.",
+                    "BBMP demolition notice flagged under NGT 30m-75m buffer corridor.",
+                ],
+            ),
+        ],
+    )
+    ec_pdf = _render_bundle_pdf(
+        "FORM 15 ENCUMBRANCE & ACTIVE MORTGAGE EXTRACT",
+        [
+            (
+                "Encumbrance & Equitable Mortgage Record",
+                [
+                    "Document Date: 08-09-2025",
+                    "Seller: Suresh Gowda",
+                    "Buyer: Karthik Narayan",
+                    "Survey No. 88/2",
+                    "Village: Yamalur",
+                    "Taluk: Bengaluru East",
+                    "District: Bengaluru Urban",
+                    "Latitude: 12.9279, Longitude: 77.6762",
+                    "Active Equitable Mortgage Rs. 42,00,000/- in favour of Apex Co-operative Bank.",
+                    "Unreleased mortgage charge — no Reconveyance Deed or Release Deed filed.",
+                    "Lis pendens and stay order noted under O.S. No. 412/2024.",
+                ],
+            ),
+        ],
+    )
+    return [
+        ("01_Bellandur_Yamalur_Deed_NonIdeal.pdf", deed_pdf, "Sale Deed"),
+        ("02_Bellandur_BKhata_DrainNotice_NonIdeal.pdf", khata_pdf, "Khata Extract"),
+        ("03_Bellandur_Mortgage_Suit_EC_NonIdeal.pdf", ec_pdf, "Encumbrance Certificate (EC)"),
+    ]

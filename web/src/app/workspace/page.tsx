@@ -3,7 +3,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import dynamic from "next/dynamic";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -38,6 +37,7 @@ import type {
 import {
   clearAuthSession,
   createConversation,
+  createSampleBundleInvestigation,
   createSampleInvestigation,
   deleteConversation,
   deleteInvestigation,
@@ -54,8 +54,7 @@ import {
 } from "@/lib/api";
 import DossierViewer from "@/components/DossierViewer";
 import { ChronologyTimeline, FinancialChart, RiskHeatmapChart } from "@/components/AnalyticsCharts";
-
-const OwnershipGraph3D = dynamic(() => import("@/components/OwnershipGraph3D"), { ssr: false });
+import PropertyMap from "@/components/PropertyMap";
 
 const ALL_MODES: AnswerMode[] = [
   "Combined Intelligence Mode",
@@ -313,6 +312,27 @@ export default function WorkspacePage() {
     }
   }
 
+  async function handleSampleBundle(kind: "ideal" | "non-ideal") {
+    if (!activeConv) return;
+    setUploading(true);
+    setStatusError("");
+    try {
+      const inv = await createSampleBundleInvestigation(kind, activeConv.language, activeConv.id);
+      setActiveInv(inv);
+      setShowDossier(true);
+      setInvestigations(await listInvestigations());
+      setActiveConv(await updateConversation(activeConv.id, { pinned_investigation_id: inv.investigation_id }));
+      const feas = inv.dossier?.feasibility;
+      await handleSendPrompt(
+        `Summarize the Buy-Feasibility Score (${feas?.buy_score ?? "computed"}/100), extracted coordinates, lake/drain buffer alerts, and key findings for ${inv.investigation_id}.`
+      );
+    } catch (e) {
+      setStatusError(e instanceof Error ? e.message : "Sample bundle run failed.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
   function toggleVoiceInput() {
     const Win = window as unknown as {
       SpeechRecognition?: new () => {
@@ -475,13 +495,31 @@ export default function WorkspacePage() {
                 <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
                   Investigations ({investigations.length})
                 </span>
-                <button
-                  onClick={handleSampleDeed}
-                  disabled={uploading}
-                  className="text-[11px] font-bold text-amber-600 dark:text-amber-300 hover:underline"
-                >
-                  + Sample Deed
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => handleSampleBundle("ideal")}
+                    disabled={uploading}
+                    className="text-[10px] font-bold text-emerald-400 hover:underline"
+                    title="Run 3-document Ideal Approved Property Bundle"
+                  >
+                    + Ideal
+                  </button>
+                  <button
+                    onClick={() => handleSampleBundle("non-ideal")}
+                    disabled={uploading}
+                    className="text-[10px] font-bold text-red-400 hover:underline"
+                    title="Run 3-document Non-Ideal Risky Property Bundle"
+                  >
+                    + Risky
+                  </button>
+                  <button
+                    onClick={handleSampleDeed}
+                    disabled={uploading}
+                    className="text-[10px] font-bold text-amber-300 hover:underline"
+                  >
+                    + Deed
+                  </button>
+                </div>
               </div>
               {investigations.map((inv) => (
                 <div
@@ -620,7 +658,7 @@ export default function WorkspacePage() {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-bold text-white"
               >
                 <FileCheck2 className="h-3.5 w-3.5" />
-                {showDossier ? "Hide 27-Section Dossier" : "Open 27-Section Dossier"}
+                {showDossier ? "Hide 7-Section Dossier & Map" : "Open 7-Section Dossier & Map"}
               </button>
             )}
             <button
@@ -650,16 +688,30 @@ export default function WorkspacePage() {
               <div className="flex flex-wrap justify-center gap-2">
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-4 py-2 text-xs font-bold text-white"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950"
                 >
                   <UploadCloud className="h-4 w-4" /> Upload Property Documents
                 </button>
                 <button
+                  onClick={() => handleSampleBundle("ideal")}
+                  disabled={uploading}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/45 bg-emerald-500/10 px-4 py-2 text-xs font-bold text-emerald-200"
+                >
+                  <FilePlus2 className="h-4 w-4" /> Ideal Property Bundle
+                </button>
+                <button
+                  onClick={() => handleSampleBundle("non-ideal")}
+                  disabled={uploading}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/45 bg-red-500/10 px-4 py-2 text-xs font-bold text-red-200"
+                >
+                  <AlertTriangle className="h-4 w-4" /> Non-Ideal Risk Bundle
+                </button>
+                <button
                   onClick={handleSampleDeed}
                   disabled={uploading}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 dark:border-amber-500/35 px-4 py-2 text-xs font-bold"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 px-4 py-2 text-xs font-bold text-amber-200"
                 >
-                  <FilePlus2 className="h-4 w-4" /> Analyse Sample Sale Deed
+                  <FilePlus2 className="h-4 w-4" /> Sample Sale Deed
                 </button>
               </div>
             </div>
@@ -769,12 +821,11 @@ export default function WorkspacePage() {
                 </details>
               )}
 
-              {m.visual_payload?.ownership_graph && (
+              {activeInv?.dossier?.feasibility && (
                 <div className="mt-4">
-                  <OwnershipGraph3D
-                    nodes={m.visual_payload.ownership_graph.nodes}
-                    edges={m.visual_payload.ownership_graph.edges}
-                    isLight={isLight}
+                  <PropertyMap
+                    feasibility={activeInv.dossier.feasibility}
+                    title={activeInv.title}
                   />
                 </div>
               )}

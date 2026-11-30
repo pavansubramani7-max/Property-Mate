@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from components.graph_3d import build_evidence_networkx_graph, build_plotly_evidence_figure
+from components.property_map import render_interactive_property_map_html
 from core.workflow_manager import reanalyze_document_from_text, refresh_session_after_corrections
 from database.models import BoundingBox, ExtractedEntity, StatusIndicator
 from legal_knowledge.terminology import detect_legal_terms_in_document
@@ -18,6 +18,7 @@ from reporting.annotation_manager import EVENT_BUCKET_META, get_page_annotations
 from utils.chatbot_ui import render_property_mate_chatbot
 from utils.ui_helpers import get_user_repository, pick_localized_text, status_badge_markdown, translate_for_ui
 from validation.chronology_builder import build_chronology
+from validation.feasibility_engine import evaluate_property_buy_feasibility
 from validation.risk_engine import compute_property_evidence_risk_index
 
 session_res = st.session_state.get("pm_verification_session")
@@ -112,33 +113,49 @@ metric_grid.metric("Evidence Risk Index", f"{risk_idx.overall_score:.0f}/100", d
 
 st.space("small")
 
-# LIVE FULL-WIDTH 3D PROPERTY EVIDENCE & RISK GRAPH (Clean, uncluttered constellation view)
-with st.expander("Interactive 3D Property Evidence & Risk Knowledge Graph (Drag to Rotate · Scroll to Zoom)", expanded=True):
-    graph_controls = st.grid(3, min_column_width=280, gap="small")
-    graph_mode = graph_controls.segmented_control(
-        "Projection",
-        ["2D Clean", "3D Interactive"],
-        default="2D Clean",
-        key=f"da_3d_mode_{doc.doc_id}",
-    )
-    G_ev = build_evidence_networkx_graph(session_res, risk_index=risk_idx)
-    avail_cats = sorted({str(d.get("category", "Evidence")) for n, d in G_ev.nodes(data=True) if n != "central_property"})
-    sel_cats = graph_controls.pills(
-        "Filter Domains",
-        avail_cats,
+# COMPACT BUY-FEASIBILITY & INTERACTIVE GEOSPATIAL PROPERTY MAP (Replaces Graph Section)
+feas_doc = evaluate_property_buy_feasibility(session_res)
+band_cls = str(feas_doc.get("verdict_band", "CONDITIONAL")).lower()
+lake_badge = "<span class='pm-badge pm-badge-red'>LAKE ALERT</span>" if feas_doc.get("lake_alert_active") else "<span class='pm-badge pm-badge-green'>LAKE CLEAR</span>"
+drain_badge = "<span class='pm-badge pm-badge-red'>SEWAGE / DRAIN ALERT</span>" if feas_doc.get("drain_alert_active") else "<span class='pm-badge pm-badge-green'>DRAIN CLEAR</span>"
+govt_badge = "<span class='pm-badge pm-badge-red'>GOVT / B-KHATA ALERT</span>" if feas_doc.get("govt_alert_active") else "<span class='pm-badge pm-badge-green'>KHATA / GOVT OK</span>"
+c_info = feas_doc.get("coordinates", {})
+coord_str = f"{c_info['lat']:.4f}° N, {c_info['lon']:.4f}° E ({c_info['provenance']})" if c_info.get("found") else "No coordinates detected in uploaded pages"
+
+st.html(
+    f"""
+    <div class="pm-feasibility-card {band_cls}">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+        <div>
+          <div style="font-size:0.84rem; font-weight:700; color:#E2B756; letter-spacing:0.12em;">NLP + ML PROPERTY BUY-FEASIBILITY VERDICT</div>
+          <div style="font-size:1.3rem; font-weight:700; color:#FFFFFF; margin-top:2px;">{feas_doc['verdict']}</div>
+          <div style="font-size:0.9rem; color:#CBD5E1; margin-top:4px;">Coordinates: {coord_str}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:2.1rem; font-weight:700; color:#F3CD73; line-height:1;">{feas_doc['buy_score']}/100</div>
+          <div style="margin-top:6px;">{lake_badge}{drain_badge}{govt_badge}</div>
+        </div>
+      </div>
+    </div>
+    """
+)
+with st.expander("Interactive Property, Lake & Stormwater Drain Buffer Map", expanded=True):
+    map_layers = st.pills(
+        "Map Overlays",
+        ["Risk", "Boundary", "Connectivity", "Utility"],
         selection_mode="multi",
-        default=avail_cats,
-        key=f"da_3d_cats_{doc.doc_id}",
+        default=["Risk", "Boundary", "Connectivity", "Utility"],
+        key=f"da_map_layers_{doc.doc_id}",
+    ) or ["Risk", "Boundary", "Connectivity", "Utility"]
+    st.components.v1.html(
+        render_interactive_property_map_html(
+            feas_doc,
+            workspace_name=session_res.workspace_name or doc.filename,
+            layers_enabled=map_layers,
+        ),
+        height=490,
+        scrolling=False,
     )
-    show_all_lbl = graph_controls.checkbox("Show all node labels", value=False, key=f"da_lbls_{doc.doc_id}")
-    fig_3d, _ = build_plotly_evidence_figure(
-        G_ev,
-        is_3d=(graph_mode != "2D Clean"),
-        allowed_categories=sel_cats or avail_cats,
-        show_leaf_labels=show_all_lbl,
-    )
-    fig_3d.update_layout(height=560)
-    st.plotly_chart(fig_3d, width="stretch", key=f"da_live_3d_graph_{doc.doc_id}", alt=f"{graph_mode} document evidence graph")
 
 st.space("small")
 

@@ -1,13 +1,11 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import dynamic from "next/dynamic";
 import { Download, FileText, Search, ShieldAlert } from "lucide-react";
 import type { InvestigationRecord } from "@/lib/types";
 import { downloadInvestigationExport } from "@/lib/api";
 import { ChronologyTimeline, RiskHeatmapChart } from "./AnalyticsCharts";
-
-const OwnershipGraph3D = dynamic(() => import("./OwnershipGraph3D"), { ssr: false });
+import PropertyMap from "./PropertyMap";
 
 export default function DossierViewer({
   investigation,
@@ -22,7 +20,7 @@ export default function DossierViewer({
   const [exportErr, setExportErr] = useState("");
 
   const sections = useMemo(() => {
-    const all = dossier?.sections_27 || [];
+    const all = dossier?.sections_7?.length ? dossier.sections_7 : dossier?.sections_27 || [];
     const ql = query.trim().toLowerCase();
     if (!ql) return all;
     return all.filter(
@@ -48,9 +46,9 @@ export default function DossierViewer({
     <div className="rounded-2xl border border-amber-500/30 bg-white dark:bg-navy-900/95 p-5 shadow-2xl space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 dark:border-amber-500/20 pb-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-600 dark:text-amber-400">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-400">
             <FileText className="h-4 w-4" />
-            27-Section Property Intelligence Dossier · {dossier.investigation_id}
+            7-Section Property Intelligence Dossier · {dossier.investigation_id}
           </div>
           <h3 className="mt-1 text-xl font-bold text-slate-900 dark:text-white">
             {investigation.title}
@@ -102,8 +100,8 @@ export default function DossierViewer({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-2">
           {[
-            { id: "sections", label: "All 27 Sections" },
-            { id: "visuals", label: "3D Ownership, Risk & Timeline" },
+            { id: "sections", label: "7 Master Sections" },
+            { id: "visuals", label: "Property Map & Feasibility" },
             { id: "evidence", label: `Evidence & External Ledger (${dossier.evidence_records.length})` },
           ].map((t) => (
             <button
@@ -138,10 +136,10 @@ export default function DossierViewer({
           {sections.map((sec) => (
             <details
               key={sec.code}
-              open={[1, 24, 25, 27].includes(sec.section_number)}
-              className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-navy-950/70 p-4"
+              open={[1, 2].includes(sec.section_number)}
+              className="rounded-xl border border-slate-800 bg-navy-950/75 p-4"
             >
-              <summary className="cursor-pointer font-bold text-sm text-slate-900 dark:text-amber-200">
+              <summary className="cursor-pointer font-bold text-sm text-amber-200">
                 {sec.title}
               </summary>
               <div className="mt-3 space-y-2 text-xs legal-prose text-slate-700 dark:text-slate-200">
@@ -187,11 +185,8 @@ export default function DossierViewer({
 
       {activeTab === "visuals" && (
         <div className="space-y-4">
-          {investigation.graphs && (
-            <OwnershipGraph3D
-              nodes={investigation.graphs.nodes}
-              edges={investigation.graphs.edges}
-            />
+          {dossier.feasibility && (
+            <PropertyMap feasibility={dossier.feasibility} title={investigation.title} />
           )}
           <RiskHeatmapChart items={dossier.twelve_risk_items} />
           <ChronologyTimeline events={dossier.events} />

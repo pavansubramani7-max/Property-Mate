@@ -1,21 +1,21 @@
-/* Property-Mate Enterprise — readable workspace, calm surfaces, and clear evidence colors */
+/* Property-Mate + LEGIT AI Enterprise — High-Contrast Obsidian Dark Theme with Gold & Teal Accents */
 
 :root {
-  --pm-bg-page: #F7F9FC;
-  --pm-bg-surface: #FFFFFF;
-  --pm-bg-subtle: #F1F5F9;
-  --pm-teal: #0F766E;
-  --pm-teal-dark: #115E59;
-  --pm-gold: #9E7316;
-  --pm-gold-bright: #B8860B;
-  --pm-border: #D7E1EA;
-  --pm-border-gold: rgba(158, 115, 22, 0.30);
-  --pm-ink: #172B3A;
-  --pm-ink-muted: #526575;
+  --pm-bg-page: #070B14;
+  --pm-bg-surface: #0F172A;
+  --pm-bg-subtle: #111827;
+  --pm-teal: #14B8A6;
+  --pm-teal-dark: #0D9488;
+  --pm-gold: #E2B756;
+  --pm-gold-bright: #F3CD73;
+  --pm-border: #1E293B;
+  --pm-border-gold: rgba(226, 183, 86, 0.35);
+  --pm-ink: #F8FAFC;
+  --pm-ink-muted: #CBD5E1;
   --pm-font: "Times New Roman", Times, serif;
 }
 
-/* One clear type system across pages, controls, and tables. */
+/* One clear serif typography system while keeping Material Symbols icons intact */
 html, body, .stApp,
 [data-testid="stAppViewContainer"],
 [data-testid="stMain"],
@@ -36,7 +36,7 @@ td, th,
 
 html, body, .stApp {
   font-size: 1rem;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 /* Protect Material Symbols ligatures everywhere */
@@ -51,40 +51,42 @@ html, body, .stApp {
 }
 
 .stApp {
-  background: var(--pm-bg-page) !important;
-  color: var(--pm-ink);
+  background: radial-gradient(circle at 12% 0%, rgba(226, 183, 86, 0.08), transparent 42%),
+              radial-gradient(circle at 90% 10%, rgba(20, 184, 166, 0.07), transparent 45%),
+              var(--pm-bg-page) !important;
+  color: var(--pm-ink) !important;
 }
 
 [data-testid="stHeader"] {
-  background: rgba(255, 255, 255, 0.90) !important;
-  backdrop-filter: blur(10px);
+  background: rgba(7, 11, 20, 0.88) !important;
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--pm-border);
 }
 
-/* Larger heading hierarchy with enough room for long page titles. */
+/* Crisp heading hierarchy */
 h1 {
-  font-size: clamp(1.9rem, 2.3vw, 2.45rem) !important;
+  font-size: clamp(1.85rem, 2.3vw, 2.4rem) !important;
   font-weight: 700 !important;
-  color: #142D3D !important;
+  color: #FFFFFF !important;
   line-height: 1.18 !important;
   margin-bottom: 0.45rem !important;
 }
 
 h2 {
-  font-size: clamp(1.45rem, 1.75vw, 1.75rem) !important;
+  font-size: clamp(1.4rem, 1.75vw, 1.72rem) !important;
   font-weight: 700 !important;
-  color: #1E3445 !important;
+  color: var(--pm-gold-bright) !important;
 }
 
 h3 {
-  font-size: 1.25rem !important;
+  font-size: 1.22rem !important;
   font-weight: 700 !important;
-  color: #2B4253 !important;
+  color: #F1F5F9 !important;
 }
 
 .stMarkdown p, .stMarkdown li, label p, td, th {
   color: var(--pm-ink);
-  line-height: 1.55;
+  line-height: 1.6;
 }
 
 .stMarkdown p, .stMarkdown li {
@@ -93,45 +95,46 @@ h3 {
 
 .stCaption, [data-testid="stCaptionContainer"] p {
   color: var(--pm-ink-muted) !important;
-  font-size: 0.9rem !important;
+  font-size: 0.92rem !important;
   line-height: 1.45 !important;
 }
 
-/* Clean Crisp White Surface Cards with Soft Hairline Borders */
+/* High-contrast Dark Surface Cards */
 [data-testid="stVerticalBlockBorderWrapper"] > div,
 div[data-testid="stMetric"],
 [data-testid="stExpander"] details {
-  background: var(--pm-bg-surface) !important;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(11, 17, 30, 0.96)) !important;
   border: 1px solid var(--pm-border) !important;
   border-radius: 14px !important;
-  box-shadow: 0 3px 12px rgba(20, 45, 61, 0.045);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
 
 div[data-testid="stMetric"] {
-  padding: 1rem 1.1rem !important;
+  padding: 0.95rem 1.05rem !important;
+  border-color: rgba(226, 183, 86, 0.22) !important;
 }
 
 [data-testid="stMetricValue"] {
-  font-size: 1.8rem !important;
+  font-size: 1.78rem !important;
   font-weight: 700 !important;
-  color: #142D3D !important;
+  color: var(--pm-gold-bright) !important;
   line-height: 1.2 !important;
 }
 
 [data-testid="stMetricLabel"] p {
-  font-size: 0.95rem !important;
+  font-size: 0.94rem !important;
   font-weight: 600 !important;
   color: var(--pm-ink-muted) !important;
 }
 
-/* Primary Buttons — Refined Antique Gold CTA with Pure White Ink */
+/* Primary Buttons — Gold-Accented Obsidian CTA */
 button[data-testid="stBaseButton-primary"],
 button[data-testid="stBaseButton-primaryFormSubmit"],
 .stButton > button[kind="primary"],
 .stFormSubmitButton > button[kind="primary"] {
-  background: linear-gradient(135deg, var(--pm-teal) 0%, var(--pm-teal-dark) 100%) !important;
-  color: #FFFFFF !important;
-  border: 1px solid #0B5F59 !important;
+  background: linear-gradient(135deg, #E2B756 0%, #C89B3C 100%) !important;
+  color: #070B14 !important;
+  border: 1px solid #F3CD73 !important;
   border-radius: 10px !important;
   min-height: 2.65rem !important;
   font-weight: 700 !important;
@@ -142,7 +145,7 @@ button[data-testid="stBaseButton-primary"] p,
 button[data-testid="stBaseButton-primary"] span,
 button[data-testid="stBaseButton-primaryFormSubmit"] p,
 button[data-testid="stBaseButton-primaryFormSubmit"] span {
-  color: #FFFFFF !important;
+  color: #070B14 !important;
   font-weight: 700 !important;
 }
 
@@ -151,24 +154,25 @@ button[data-testid="stBaseButton-secondary"],
 .stDownloadButton > button {
   border-radius: 10px !important;
   min-height: 2.55rem !important;
-  border: 1px solid #C7D3DE !important;
-  background: #FFFFFF !important;
-  color: #172B3A !important;
+  border: 1px solid #334155 !important;
+  background: #111827 !important;
+  color: #F8FAFC !important;
 }
 
 button[data-testid="stBaseButton-secondary"]:hover,
 .stDownloadButton > button:hover {
   border-color: var(--pm-gold) !important;
-  background: #FFFDF7 !important;
+  background: #1E293B !important;
 }
 
-/* Clean Inputs */
+/* Clean Dark Inputs */
 [data-testid="stTextInput"] input,
+[data-testid="stNumberInput"] input,
 [data-testid="stTextArea"] textarea,
 [data-baseweb="select"] > div {
-  border: 1px solid #C7D3DE !important;
-  background: #FFFFFF !important;
-  color: #172B3A !important;
+  border: 1px solid #334155 !important;
+  background: #0B111E !important;
+  color: #F8FAFC !important;
   border-radius: 10px !important;
   font-size: 1rem !important;
 }
@@ -180,44 +184,48 @@ button[data-testid="stBaseButton-secondary"]:hover,
 
 [data-testid="stTextInput"] input:focus,
 [data-testid="stTextArea"] textarea:focus {
-  border-color: var(--pm-teal) !important;
-  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.14) !important;
+  border-color: var(--pm-gold) !important;
+  box-shadow: 0 0 0 2px rgba(226, 183, 86, 0.22) !important;
 }
 
-/* Tabs */
+/* Wrap Tabs Cleanly (eliminates cropped tab labels like A>) */
 [data-baseweb="tab-list"] {
-  gap: 6px;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 6px !important;
   border-bottom: 1px solid var(--pm-border);
+  padding-bottom: 4px;
 }
 
 [data-baseweb="tab"] {
-  padding: 0.65rem 0.95rem !important;
+  padding: 0.55rem 0.9rem !important;
   color: var(--pm-ink-muted) !important;
   font-weight: 600 !important;
-  font-size: 0.95rem !important;
+  font-size: 0.94rem !important;
+  border-radius: 8px 8px 0 0 !important;
 }
 
 [aria-selected="true"][data-baseweb="tab"] {
-  background: rgba(15, 118, 110, 0.08) !important;
-  color: #0F5B57 !important;
-  border-bottom: 2px solid var(--pm-teal) !important;
+  background: rgba(226, 183, 86, 0.14) !important;
+  color: var(--pm-gold-bright) !important;
+  border-bottom: 2px solid var(--pm-gold) !important;
 }
 
-/* Clean Alabaster Sidebar Navigation Rail */
+/* Obsidian Sidebar Rail */
 section[data-testid="stSidebar"] {
-  background: #F1F5F9 !important;
+  background: #0B111E !important;
   border-right: 1px solid var(--pm-border) !important;
 }
 
-/* Plotly renders labels as SVG text; set one readable family and scale across cached and new charts. */
+/* Plotly SVG typography */
 [data-testid="stPlotlyChart"] .main-svg text {
   font-family: var(--pm-font) !important;
 }
 
 [data-testid="stPlotlyChart"] .g-gtitle text {
-  font-size: 19px !important;
+  font-size: 18px !important;
   font-weight: 700 !important;
-  fill: #1E3445 !important;
+  fill: var(--pm-gold-bright) !important;
 }
 
 [data-testid="stPlotlyChart"] .xtick text,
@@ -230,19 +238,19 @@ section[data-testid="stSidebar"] {
   border: 1px solid var(--pm-border) !important;
   border-radius: 12px !important;
   overflow: hidden !important;
-  background: #FFFFFF !important;
+  background: #0F172A !important;
 }
 
 section[data-testid="stSidebar"] [data-testid="stSidebarNavSeparator"] {
-  color: #526575 !important;
-  font-size: 0.82rem !important;
+  color: var(--pm-gold) !important;
+  font-size: 0.8rem !important;
   font-weight: 700 !important;
   letter-spacing: 0.14em !important;
   text-transform: uppercase !important;
 }
 
 section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] span {
-  color: #172B3A !important;
+  color: #E2E8F0 !important;
   font-size: 1rem !important;
 }
 
@@ -254,17 +262,17 @@ section[data-testid="stSidebar"] [data-testid="stSidebarNavLink"] {
 }
 
 section[data-testid="stSidebar"] [aria-current="page"] {
-  background: rgba(15, 118, 110, 0.10) !important;
-  border-left: 3px solid var(--pm-teal) !important;
+  background: rgba(226, 183, 86, 0.14) !important;
+  border-left: 3px solid var(--pm-gold) !important;
 }
 
 section[data-testid="stSidebar"] [aria-current="page"] span {
-  color: #0F5B57 !important;
+  color: var(--pm-gold-bright) !important;
   font-weight: 700 !important;
 }
 
 .pm-sidebar-card {
-  padding: 0.5rem 0.25rem 0.75rem 0.25rem;
+  padding: 0.55rem 0.3rem 0.8rem 0.3rem;
   border-bottom: 1px solid var(--pm-border);
   margin-bottom: 0.75rem;
 }
@@ -272,63 +280,89 @@ section[data-testid="stSidebar"] [aria-current="page"] span {
 .pm-sidebar-title {
   font-size: 0.9rem;
   font-weight: 700;
-  color: #0F5B57;
+  color: var(--pm-gold-bright);
   letter-spacing: 0.12em;
 }
 
 .pm-sidebar-meta {
   font-size: 0.95rem;
-  color: #172B3A;
+  color: #E2E8F0;
   margin-top: 4px;
   line-height: 1.4;
 }
 
-/* Login Brand & Hero Blocks (White Frosted Glassmorphism) */
+/* Login Brand & Dark Obsidian Glassmorphism Hero */
 .pm-login-brand-lockup { display: flex; align-items: center; gap: 14px; margin-bottom: 0.45rem; }
 .pm-logo-emblem { display: flex; align-items: center; justify-content: center; }
-.pm-brand-kicker { font-size: 0.95rem; font-weight: 700; color: #0F5B57; letter-spacing: 0.12em; }
-.pm-brand-tagline { font-size: 0.82rem; font-weight: 700; color: #526575; letter-spacing: 0.16em; margin-top: 3px; }
+.pm-brand-kicker { font-size: 0.95rem; font-weight: 700; color: var(--pm-gold-bright); letter-spacing: 0.12em; }
+.pm-brand-tagline { font-size: 0.82rem; font-weight: 700; color: var(--pm-ink-muted); letter-spacing: 0.16em; margin-top: 3px; }
 
 .pm-login-hero-box {
-  background: rgba(255, 255, 255, 0.90);
+  background: rgba(15, 23, 42, 0.90);
   backdrop-filter: blur(12px);
-  border: 1px solid var(--pm-border);
+  border: 1px solid rgba(226, 183, 86, 0.25);
   border-radius: 14px;
   padding: 1.2rem 1.4rem;
   margin-top: 0.6rem;
-  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.05);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 
-.pm-login-hero-box h2 { font-size: clamp(1.5rem, 2.2vw, 2rem) !important; color: #142D3D !important; margin: 0 0 0.55rem 0 !important; }
-.pm-login-hero-box p { font-size: 1.04rem !important; color: #334B5B !important; line-height: 1.6 !important; margin: 0 !important; }
+.pm-login-hero-box h2 { font-size: clamp(1.5rem, 2.2vw, 2rem) !important; color: #FFFFFF !important; margin: 0 0 0.55rem 0 !important; }
+.pm-login-hero-box p { font-size: 1.04rem !important; color: #CBD5E1 !important; line-height: 1.6 !important; margin: 0 !important; }
 
 .pm-pillar-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 0.85rem; }
 .pm-pillar-item {
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(17, 24, 39, 0.92);
   border: 1px solid var(--pm-border);
   border-radius: 10px;
   padding: 0.75rem 0.9rem;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
-.pm-pillar-idx { font-size: 0.82rem; font-weight: 700; color: #0F766E; letter-spacing: 0.12em; margin-bottom: 3px; }
-.pm-pillar-name { font-size: 1rem; font-weight: 700; color: #172B3A; }
+.pm-pillar-idx { font-size: 0.82rem; font-weight: 700; color: var(--pm-gold); letter-spacing: 0.12em; margin-bottom: 3px; }
+.pm-pillar-name { font-size: 1rem; font-weight: 700; color: #F8FAFC; }
 
 .pm-privacy-banner {
   display: flex; align-items: center; gap: 10px; padding: 0.65rem 0.85rem;
-  border-radius: 10px; background: rgba(255, 255, 255, 0.94);
+  border-radius: 10px; background: rgba(15, 23, 42, 0.92);
   border: 1px solid var(--pm-border); margin-top: 0.55rem;
 }
 
 .pm-shield-pulse { display: flex; align-items: center; justify-content: center; }
-.pm-privacy-title { font-size: 1rem; font-weight: 700; color: #172B3A; }
-.pm-privacy-sub { font-size: 0.9rem; color: #526575; }
+.pm-privacy-title { font-size: 1rem; font-weight: 700; color: #F8FAFC; }
+.pm-privacy-sub { font-size: 0.9rem; color: #CBD5E1; }
 
 [data-testid="stFileUploader"] section {
-  border: 1.5px dashed #AFC1D0 !important;
-  background: #F3F7FA !important;
+  border: 1.5px dashed #334155 !important;
+  background: #0B111E !important;
   border-radius: 14px !important;
   padding: 1.25rem !important;
 }
+
+/* Custom Buy-Feasibility Verdict Banner & 7-Section Cards */
+.pm-feasibility-card {
+  background: linear-gradient(135deg, rgba(15, 23, 42, 0.98), rgba(11, 17, 30, 0.98));
+  border: 1px solid var(--pm-border);
+  border-radius: 16px;
+  padding: 1.2rem 1.35rem;
+  margin-bottom: 0.85rem;
+}
+.pm-feasibility-card.ideal { border-color: rgba(16, 185, 129, 0.55); box-shadow: 0 0 24px rgba(16, 185, 129, 0.10); }
+.pm-feasibility-card.conditional { border-color: rgba(245, 158, 11, 0.55); box-shadow: 0 0 24px rgba(245, 158, 11, 0.10); }
+.pm-feasibility-card.not_feasible { border-color: rgba(239, 68, 68, 0.65); box-shadow: 0 0 24px rgba(239, 68, 68, 0.14); }
+
+.pm-badge {
+  display: inline-block;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-right: 6px;
+}
+.pm-badge-green { background: rgba(16, 185, 129, 0.18); color: #6EE7B7; border: 1px solid rgba(16, 185, 129, 0.45); }
+.pm-badge-amber { background: rgba(245, 158, 11, 0.18); color: #FCD34D; border: 1px solid rgba(245, 158, 11, 0.45); }
+.pm-badge-red { background: rgba(239, 68, 68, 0.22); color: #FCA5A5; border: 1px solid rgba(239, 68, 68, 0.55); }
 
 #MainMenu { visibility: hidden; }
 .stDeployButton { display: none; }
@@ -339,8 +373,8 @@ section[data-testid="stSidebar"] [aria-current="page"] span {
 
 @media (max-width: 900px) {
   .pm-pillar-grid { grid-template-columns: 1fr; }
-  h1 { font-size: 1.8rem !important; }
-  h2 { font-size: 1.4rem !important; }
+  h1 { font-size: 1.75rem !important; }
+  h2 { font-size: 1.38rem !important; }
   [data-testid="stHorizontalBlock"] {
     flex-wrap: wrap !important;
     gap: 0.9rem !important;
