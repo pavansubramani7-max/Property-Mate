@@ -100,17 +100,17 @@ def render_3d_digital_twin_html(
 <head>
 <meta charset="utf-8" />
 <style>
-  body {{ margin:0; font-family: 'Times New Roman', Times, serif; background:#070B14; color:#F8FAFC; }}
-  .wrap {{ display:flex; flex-direction:column; height:500px; border:1px solid #1E293B; border-radius:10px; overflow:hidden; background: linear-gradient(180deg, #0B111E, #070B14); }}
-  .bar {{ display:flex; gap:8px; align-items:center; padding:8px 12px; background:#0F172A; border-bottom:1px solid #1E293B; flex-wrap:wrap; }}
-  .bar input {{ background:#0B111E; border:1px solid #334155; color:#F8FAFC; border-radius:6px; padding:4px 8px; font-size:12px; width:170px; }}
-  .bar select, .bar button {{ background:#111827; border:1px solid #334155; color:#F8FAFC; border-radius:6px; padding:4px 8px; font-size:12px; cursor:pointer; }}
-  .bar button:hover {{ background:#1E293B; border-color:#E2B756; }}
+  body {{ margin:0; font-family: 'Times New Roman', Times, serif; background:#FFFFFF; color:#0F172A; }}
+  .wrap {{ display:flex; flex-direction:column; height:500px; border:1px solid #E2E8F0; border-radius:10px; overflow:hidden; background: linear-gradient(180deg, #FFFFFF, #F8FAFC); }}
+  .bar {{ display:flex; gap:8px; align-items:center; padding:8px 12px; background:#F8FAFC; border-bottom:1px solid #E2E8F0; flex-wrap:wrap; }}
+  .bar input {{ background:#FFFFFF; border:1px solid #CBD5E1; color:#0F172A; border-radius:6px; padding:4px 8px; font-size:12px; width:170px; }}
+  .bar select, .bar button {{ background:#FFFFFF; border:1px solid #CBD5E1; color:#0F172A; border-radius:6px; padding:4px 8px; font-size:12px; cursor:pointer; }}
+  .bar button:hover {{ background:#F1F5F9; }}
   .main {{ position:relative; flex:1; display:flex; }}
   canvas {{ width:100%; height:100%; display:block; cursor:grab; }}
-  .info {{ width:240px; background:#0F172A; border-left:1px solid #1E293B; padding:12px; font-size:12px; overflow-y:auto; color:#F8FAFC; }}
-  .tag {{ display:inline-block; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:600; background:rgba(226,183,86,0.18); color:#F3CD73; margin-bottom:6px; }}
-  .muted {{ color:#CBD5E1; font-size:11px; line-height:1.4; }}
+  .info {{ width:240px; background:#F8FAFC; border-left:1px solid #E2E8F0; padding:12px; font-size:12px; overflow-y:auto; color:#0F172A; }}
+  .tag {{ display:inline-block; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:600; background:#FEF3C7; color:#7C580B; margin-bottom:6px; }}
+  .muted {{ color:#475569; font-size:11px; line-height:1.4; }}
 </style>
 </head>
 <body>
@@ -239,9 +239,9 @@ function draw() {{
     ctx.fillStyle = p.node.color;
     ctx.fill();
     if(selected && selected.id === p.node.id) {{
-      ctx.strokeStyle = "#F3CD73"; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.strokeStyle = "#0F172A"; ctx.lineWidth = 2.5; ctx.stroke();
     }}
-    ctx.fillStyle = "#F8FAFC";
+    ctx.fillStyle = "#0F172A";
     ctx.font = "11px 'Times New Roman', Times, serif";
     ctx.fillText(p.node.label.slice(0, 26), p.sx + r + 4, p.sy + 3);
   }}
@@ -264,14 +264,14 @@ def render_3d_risk_scene_html(risk_index: PropertyEvidenceRiskIndex) -> str:
 <html>
 <head><meta charset="utf-8" />
 <style>
-  body {{ margin:0; font-family: 'Times New Roman', Times, serif; background:#070B14; color:#F8FAFC; }}
-  .box {{ height:340px; border:1px solid #1E293B; border-radius:10px; padding:12px; background:linear-gradient(180deg,#0F172A,#070B14); }}
+  body {{ margin:0; font-family: 'Times New Roman', Times, serif; background:#FFFFFF; color:#0F172A; }}
+  .box {{ height:340px; border:1px solid #E2E8F0; border-radius:10px; padding:12px; background:linear-gradient(180deg,#FFFFFF,#F8FAFC); }}
   canvas {{ width:100%; height:290px; display:block; }}
 </style>
 </head>
 <body>
 <div class="box">
-  <div style="font-size:12px; color:#F3CD73; font-weight:600;">3D Property Evidence Risk Towers — Overall Score: {risk_index.overall_score}/100 ({risk_index.risk_band})</div>
+  <div style="font-size:12px; color:#7C580B; font-weight:600;">3D Property Evidence Risk Towers — Overall Score: {risk_index.overall_score}/100 ({risk_index.risk_band})</div>
   <canvas id="rc"></canvas>
 </div>
 <script>
@@ -298,11 +298,11 @@ ITEMS.forEach((it, idx) => {{
   // Top face
   ctx.fillStyle = top;
   ctx.beginPath(); ctx.moveTo(bx, baseY-h); ctx.lineTo(bx+d, baseY-h-12); ctx.lineTo(bx+w+d, baseY-h-12); ctx.lineTo(bx+w, baseY-h); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = "#F8FAFC"; ctx.font = "bold 12px 'Times New Roman', Times, serif";
+  ctx.fillStyle = "#0F172A"; ctx.font = "bold 12px 'Times New Roman', Times, serif";
   ctx.fillText(it.score.toFixed(0) + "%", bx + 10, baseY - h - 18);
-  ctx.fillStyle = "#CBD5E1"; ctx.font = "11px 'Times New Roman', Times, serif";
+  ctx.fillStyle = "#334155"; ctx.font = "11px 'Times New Roman', Times, serif";
   ctx.fillText(it.category.slice(0,18), bx - 6, baseY + 18);
-  ctx.fillStyle = "#94A3B8"; ctx.font = "10px 'Times New Roman', Times, serif";
+  ctx.fillStyle = "#475569"; ctx.font = "10px 'Times New Roman', Times, serif";
   ctx.fillText("Weight " + it.weight + "%", bx + 2, baseY + 34);
 }});
 </script>

@@ -313,20 +313,6 @@ export async function createSampleInvestigation(preferredLanguage: string, conve
   return data.investigation;
 }
 
-export async function createSampleBundleInvestigation(
-  kind: "ideal" | "non-ideal",
-  preferredLanguage: string,
-  conversationId?: string
-) {
-  const qs = new URLSearchParams({ preferred_language: preferredLanguage });
-  if (conversationId) qs.set("conversation_id", conversationId);
-  const data = await apiFetch<{ investigation: InvestigationRecord }>(
-    `/api/v1/investigations/bundle/${kind}?${qs.toString()}`,
-    { method: "POST" }
-  );
-  return data.investigation;
-}
-
 export async function uploadInvestigationFiles(
   files: File[],
   preferredLanguage: string,

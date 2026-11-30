@@ -22,12 +22,7 @@ from pydantic import BaseModel, Field
 from core.authentication import AuthService
 from core.privacy_manager import cleanup_session_temp_dir
 from core.rbac import ROLE_CAPABILITIES, has_capability, role_display_name
-from core.workflow_manager import (
-    build_ideal_property_bundle,
-    build_non_ideal_property_bundle,
-    build_sample_sale_deed_pdf,
-    run_verification_session,
-)
+from core.workflow_manager import build_sample_sale_deed_pdf, run_verification_session
 from database.legit_repository import LegitRepository
 from database.models import UserRole
 from database.workspace_repository import WorkspaceRepository
@@ -697,9 +692,7 @@ def _run_and_persist_investigation(
             "executive_summary",
             "completeness_metrics",
             "quality_control",
-            "sections_7",
             "sections_27",
-            "feasibility",
             "twelve_risk_items",
             "five_dimension_risk",
             "property_identity_profile",
@@ -764,31 +757,6 @@ def api_sample_investigation(
         items=[("sample_sale_deed.pdf", sample_pdf, "Sale Deed")],
         preferred_language=preferred_language,
         documents_related=None,
-        conversation_id=conversation_id,
-    )
-    return {"investigation": inv}
-
-
-@app.post("/api/v1/investigations/bundle/{bundle_kind}")
-def api_sample_bundle_investigation(
-    bundle_kind: str,
-    preferred_language: str = "English",
-    conversation_id: Optional[str] = None,
-    sess: Dict[str, Any] = Depends(_require_auth),
-) -> Dict[str, Any]:
-    kind_l = bundle_kind.lower().strip()
-    if kind_l == "ideal":
-        items = build_ideal_property_bundle()
-    elif kind_l in {"non-ideal", "non_ideal", "risky"}:
-        items = build_non_ideal_property_bundle()
-    else:
-        raise HTTPException(status_code=400, detail="bundle_kind must be 'ideal' or 'non-ideal'.")
-    inv = _run_and_persist_investigation(
-        owner_username=sess["username"],
-        role=sess["role"],
-        items=items,
-        preferred_language=preferred_language,
-        documents_related=True,
         conversation_id=conversation_id,
     )
     return {"investigation": inv}

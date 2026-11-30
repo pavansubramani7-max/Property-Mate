@@ -154,44 +154,6 @@ export interface DossierSection {
   warnings: string[];
 }
 
-export interface FeasibilityResult {
-  buy_score: number;
-  verdict: string;
-  verdict_band: "IDEAL" | "CONDITIONAL" | "NOT_FEASIBLE" | string;
-  ml_model_confidence: number;
-  sub_scores: Record<string, number>;
-  coordinates: {
-    found: boolean;
-    lat: number | null;
-    lon: number | null;
-    provenance: string;
-    source_document: string;
-    page_number: number;
-    raw_match?: string;
-  };
-  nearest_water_features: {
-    name: string;
-    kind: string;
-    lat: number;
-    lon: number;
-    buffer_alert_m: number;
-    severity: string;
-    distance_meters: number;
-  }[];
-  alerts: {
-    category: string;
-    severity: string;
-    title: string;
-    message: string;
-    source_document: string;
-    page_number: number;
-    distance_meters?: number;
-  }[];
-  lake_alert_active: boolean;
-  drain_alert_active: boolean;
-  govt_alert_active: boolean;
-}
-
 export interface InvestigationRecord {
   id: string;
   investigation_id: string;
@@ -206,9 +168,7 @@ export interface InvestigationRecord {
     dossier_outcome: string;
     property_classification: string;
     state_regime: string;
-    sections_7?: DossierSection[];
     sections_27: DossierSection[];
-    feasibility?: FeasibilityResult;
     twelve_risk_items: RiskItem[];
     events: ChronologyEvent[];
     evidence_records: Record<string, unknown>[];

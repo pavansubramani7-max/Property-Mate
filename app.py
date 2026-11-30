@@ -277,9 +277,9 @@ with st.sidebar:
 NAV_SECTIONS = [
     ("Investigate", [
         ("dashboard", "app_pages/dashboard.py", "Upload & Investigate", ":material/upload_file:", "Upload property files and run the 10-stage AI investigation.", "visible"),
-        ("complete_reports", "app_pages/analysis_report.py", "Intelligence Report", ":material/picture_as_pdf:", "7-Section Property Intelligence Dossier, Buy Score & PDF export.", "visible"),
+        ("complete_reports", "app_pages/analysis_report.py", "Intelligence Report", ":material/picture_as_pdf:", "27-section Property Intelligence Dossier & PDF export.", "visible"),
         ("ai_analysis", "app_pages/document_analysis.py", "Document Viewer", ":material/document_scanner:", "Multi-color event highlights, entities & translation.", "visible"),
-        ("property_intelligence", "app_pages/property_intelligence.py", "Geospatial & Map Hub", ":material/map:", "Interactive Property Maps, Lake/Drain Buffers & Risk Engine.", "visible"),
+        ("property_intelligence", "app_pages/property_intelligence.py", "3D Knowledge Hub", ":material/hub:", "3D Ownership, Encumbrance, Spatial & Risk graphs.", "visible"),
         ("ai_assistant", "app_pages/ai_assistant.py", "AI Assistant", ":material/smart_toy:", "Evidence-grounded property legal assistant.", "visible"),
     ]),
     ("Governance", [

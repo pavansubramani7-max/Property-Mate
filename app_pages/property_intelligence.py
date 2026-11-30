@@ -1,9 +1,8 @@
-"""6. Geospatial Map, Buy-Feasibility & Property Intelligence — Interactive Buffer Maps, Risk Analytics & 12 Domain Engines."""
+"""6. 3D Risk & Property Intelligence — Plotly + NetworkX 3D Evidence Graph, Spatial Model, Risk Analytics & 12 Domain Engines."""
 
 from __future__ import annotations
 
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
 from components.charts import (
@@ -11,45 +10,48 @@ from components.charts import (
     build_document_confidence_chart,
     build_risk_distribution_chart,
 )
+from components.graph_3d import (
+    build_3d_mortgage_graph_figure,
+    build_3d_ownership_graph_figure,
+    build_evidence_networkx_graph,
+    build_plotly_evidence_figure,
+)
 from components.property_3d import build_3d_property_spatial_figure
-from components.property_map import render_interactive_property_map_html
-from components.theme import FONT_FAMILY, PALETTE, style_plotly_figure
 from core.knowledge_graph import build_property_knowledge_graph
+from reporting.intelligence_report_engine import build_21_section_intelligence_report
 from utils.ui_helpers import translate_for_ui
-from utils.visual_3d import render_3d_risk_scene_html
-from validation.feasibility_engine import evaluate_property_buy_feasibility
+from utils.visual_3d import render_3d_digital_twin_html, render_3d_risk_scene_html
 from validation.risk_engine import compute_property_evidence_risk_index
 
 session_res = st.session_state.get("pm_verification_session")
 preferred_lang = st.session_state.get("pm_preferred_language", "English")
-st.title(translate_for_ui("Property Intelligence", preferred_lang), icon=":material/map:")
-st.caption("Interactive Geospatial Property Maps · Lake & Sewage Drain Buffers · Buy-Feasibility Scorer · Sec. 58 & 12 Domain Engines")
+st.title(translate_for_ui("Property Intelligence", preferred_lang), icon=":material/hub:")
+st.caption("3D Risk Intelligence · NetworkX + Plotly Evidence Graph · Spatial Property Layers · Sec. 58 & 12 Domain Engines")
 
 if not session_res or not session_res.documents:
-    st.info("Upload and analyse at least one document to generate the Property Map, Lake/Drain Buffer Alerts, and Buy-Feasibility Intelligence.")
+    st.info("Upload and analyse at least one document to generate the 3D Risk Intelligence workspace, Evidence Graph, and Spatial Model.")
     if st.button("Go to Upload Documents", type="primary", icon=":material/upload_file:"):
-        st.switch_page("app_pages/dashboard.py")
+        st.switch_page("app_pages/home.py")
     st.stop()
 
 kg = session_res.knowledge_graph or build_property_knowledge_graph(
     session_res.documents, workspace_name=session_res.workspace_name
 )
 risk_index = session_res.risk_index or compute_property_evidence_risk_index(session_res)
-feas_pi = evaluate_property_buy_feasibility(session_res)
 
 metric_grid = st.grid(4, min_column_width=280, gap="small")
-metric_grid.metric("Buy-Feasibility Score", f"{feas_pi['buy_score']}/100", delta=feas_pi["verdict_band"], border=True, height="stretch")
 metric_grid.metric("Evidence Risk Index", f"{risk_index.overall_score:.0f}/100", delta=risk_index.risk_band, delta_color="inverse", border=True, height="stretch")
-metric_grid.metric("Lake / Drain Alerts", f"{sum(1 for a in feas_pi['alerts'] if 'LAKE' in a['category'] or 'DRAIN' in a['category'])} Active", border=True, height="stretch")
+metric_grid.metric("Graph entities", str(len(kg.nodes)), border=True, height="stretch")
+metric_grid.metric("Evidence links", str(len(kg.edges)), border=True, height="stretch")
 metric_grid.metric("Missing & buyer questions", f"{len(kg.missing_recommended_docs)} / {len(kg.buyer_questions)}", border=True, height="stretch")
 
 tabs = st.tabs(
     [
-        "Property Map & Buffers",
-        "Buy-Feasibility & Risk",
-        "Spatial Parcels",
+        "Evidence Graph",
+        "Risk Analytics",
+        "Spatial Model",
         "Domain Engines",
-        "Extracted Entities",
+        "Knowledge Graph",
         "Missing Docs",
         "Questions",
     ]
@@ -57,107 +59,87 @@ tabs = st.tabs(
 
 with tabs[0]:
     st.caption(
-        "Interactive HiDPI Pro GIS Map with Basemap Switcher (Obsidian / Satellite Night / Flood Matrix / Cadastral), "
-        "Pan & Zoom, Lake & Primary Stormwater/Sewage Drain Red Buffers, and Buy-Feasibility Clearance Charts."
+        "Interactive 3D/2D Property Evidence Network powered by NetworkX & Plotly. Central Property node connects "
+        "Ownership, Documents, Mortgages, Litigation clauses, Financial values, Survey numbers, Boundaries & Timeline events."
     )
-    coords_pi = feas_pi.get("coordinates", {})
-    presets = {
-        "Document / Default Coordinates": (
-            float(coords_pi["lat"]) if coords_pi.get("found") and coords_pi.get("lat") is not None else 12.9784,
-            float(coords_pi["lon"]) if coords_pi.get("found") and coords_pi.get("lon") is not None else 77.6408,
-        ),
-        "Indiranagar Approved Site (12.9784, 77.6408)": (12.9784, 77.6408),
-        "Bellandur / Yamalur Lake Buffer (12.9279, 77.6762)": (12.9279, 77.6762),
-        "Shanti Nagar Drain Zone (12.9562, 77.5978)": (12.9562, 77.5978),
-        "Ulsoor Lake Fringe (12.9817, 77.6197)": (12.9817, 77.6197),
-    }
+    G = build_evidence_networkx_graph(session_res, risk_index=risk_index)
+    all_cats = sorted({str(d.get("category", "Evidence")) for _, d in G.nodes(data=True) if d.get("category") != "Property"})
+    all_sevs = ["High", "Moderate", "Low", "Info"]
 
-    pc0, pc1, pc2, pc3 = st.columns([1.6, 0.9, 0.9, 1.3], vertical_alignment="bottom")
-    preset_pick = pc0.selectbox("Quick Locality Probe", list(presets.keys()), key="pi_loc_preset")
-    p_lat, p_lon = presets[preset_pick]
-    use_preset_ov = preset_pick != "Document / Default Coordinates"
-    pi_ov = pc3.checkbox("Manual Lat/Lon Override", value=use_preset_ov, key="pi_map_ov")
-    pi_lat = pc1.number_input("Latitude", value=p_lat, format="%.5f", key="pi_lat", disabled=not (pi_ov or use_preset_ov))
-    pi_lon = pc2.number_input("Longitude", value=p_lon, format="%.5f", key="pi_lon", disabled=not (pi_ov or use_preset_ov))
-
-    active_feas_pi = evaluate_property_buy_feasibility(
-        session_res,
-        override_lat=pi_lat if (pi_ov or use_preset_ov) else None,
-        override_lon=pi_lon if (pi_ov or use_preset_ov) else None,
+    graph_controls = st.grid(3, min_column_width=210, gap="small")
+    view_mode = graph_controls.segmented_control(
+        "View mode", ["2D Planar", "3D Interactive"], default="2D Planar", key="pi_graph_mode"
     )
-    st.components.v1.html(
-        render_interactive_property_map_html(
-            active_feas_pi,
-            workspace_name=session_res.workspace_name or "Parcel",
-        ),
-        height=625,
-        scrolling=False,
+    graph_domain = graph_controls.segmented_control(
+        "Graph domain",
+        ["Evidence Network", "Ownership Chain", "Mortgage Lifecycle"],
+        default="Evidence Network",
+        key="pi_graph_domain",
     )
+    show_all_lbl = graph_controls.checkbox("Show all node labels", value=False, key="pi_show_all_lbl")
 
-    g_left, g_right = st.columns(2, gap="medium")
-    with g_left:
-        wf_list = active_feas_pi.get("nearest_water_features", [])
-        if wf_list:
-            names = [f["name"][:22] for f in wf_list][::-1]
-            dists = [float(f["distance_meters"]) for f in wf_list][::-1]
-            lims = [float(f["buffer_alert_m"]) for f in wf_list][::-1]
-            bar_cols = [PALETTE["red"] if d <= lm else PALETTE["green"] for d, lm in zip(dists, lims)]
-            fig_clr = go.Figure()
-            fig_clr.add_trace(
-                go.Bar(
-                    y=names,
-                    x=dists,
-                    orientation="h",
-                    name="Actual Distance (m)",
-                    marker_color=bar_cols,
-                    text=[f"{d:.0f}m" for d in dists],
-                    textposition="outside",
-                )
-            )
-            fig_clr.add_trace(
-                go.Scatter(
-                    y=names,
-                    x=lims,
-                    mode="markers",
-                    name="Buffer Limit (m)",
-                    marker=dict(symbol="diamond", size=11, color=PALETTE["gold"], line=dict(width=1.5, color="#FFFFFF")),
-                )
-            )
-            style_plotly_figure(fig_clr, title="Waterbody & Drain Safe-Clearance (m)", height=360)
-            fig_clr.update_xaxes(title="Distance from Subject Parcel (meters)")
-            st.plotly_chart(fig_clr, width="stretch", alt="Distance vs buffer clearance chart")
+    with st.expander("Filter Graph Domains & Risk Severity", expanded=False):
+        sev_filter = st.pills(
+            "Filter by severity",
+            all_sevs,
+            selection_mode="multi",
+            default=all_sevs,
+            key="pi_sev_filter",
+        )
+        cat_filter = st.pills(
+            "Filter connected domains",
+            all_cats,
+            selection_mode="multi",
+            default=all_cats,
+            key="pi_cat_filter",
+        )
 
-    with g_right:
-        subs = active_feas_pi.get("sub_scores", {})
-        if subs:
-            cats = list(subs.keys())
-            vals = [float(v) for v in subs.values()]
-            fig_rad = go.Figure(
-                go.Scatterpolar(
-                    r=vals + [vals[0]],
-                    theta=cats + [cats[0]],
-                    fill="toself",
-                    fillcolor="rgba(226, 183, 86, 0.20)",
-                    line=dict(color=PALETTE["gold"], width=2.8),
-                    marker=dict(color=PALETTE["teal"], size=8),
-                )
-            )
-            style_plotly_figure(fig_rad, title=f"Buy-Feasibility 5-Pillar Profile ({active_feas_pi['buy_score']}/100)", height=360)
-            fig_rad.update_layout(
-                polar=dict(
-                    bgcolor="rgba(11, 17, 30, 0.96)",
-                    radialaxis=dict(visible=True, range=[0, 100], gridcolor=PALETTE["grid"], tickfont=dict(family=FONT_FAMILY, size=11, color=PALETTE["muted"])),
-                    angularaxis=dict(gridcolor=PALETTE["grid"], tickfont=dict(family=FONT_FAMILY, size=12, color=PALETTE["text"])),
-                ),
-                showlegend=False,
-            )
-            st.plotly_chart(fig_rad, width="stretch", alt="Buy feasibility five pillar profile")
+    node_choices = [
+        f"{d.get('category')} · {d.get('label')} [{nid}]"
+        for nid, d in G.nodes(data=True)
+        if (not cat_filter or d.get("category") in cat_filter or d.get("category") == "Property")
+    ]
+    selected_nid = None
+    if node_choices:
+        picked = st.selectbox("Inspect a graph node", options=node_choices, key="pi_node_inspect")
+        selected_nid = picked.rsplit("[", 1)[-1].rstrip("]")
 
-    if active_feas_pi.get("alerts"):
-        for al in active_feas_pi["alerts"]:
-            st.error(f"**{al['title']}** — {al['message']}", icon=":material/warning:")
+    if graph_domain == "Ownership Chain":
+        rep_snapshot = build_21_section_intelligence_report(session_res)
+        fig_3d, _ = build_3d_ownership_graph_figure(
+            session_res, rep_snapshot, is_3d=(view_mode != "2D Planar")
+        )
+    elif graph_domain == "Mortgage Lifecycle":
+        rep_snapshot = build_21_section_intelligence_report(session_res)
+        fig_3d, _ = build_3d_mortgage_graph_figure(
+            session_res, rep_snapshot, is_3d=(view_mode != "2D Planar")
+        )
     else:
-        st.success("Zero critical lake-buffer, stormwater drain, B-Khata, or active suit flags triggered for these coordinates.", icon=":material/verified:")
+        fig_3d, _ = build_plotly_evidence_figure(
+            G,
+            is_3d=(view_mode != "2D Planar"),
+            allowed_categories=cat_filter or all_cats,
+            allowed_severities=sev_filter or all_sevs,
+            highlight_node_id=selected_nid,
+            show_leaf_labels=show_all_lbl,
+        )
+    st.plotly_chart(fig_3d, width="stretch", alt=f"{view_mode} property evidence graph grouped by {graph_domain}")
+
+    if selected_nid:
+        ndata = G.nodes[selected_nid]
+        with st.expander(f"Node evidence · {ndata.get('label')}", expanded=False):
+            st.badge(f"{ndata.get('category')} · {ndata.get('severity')}", color="blue")
+            st.markdown(f"**Source document:** `{ndata.get('document')}` (page `{ndata.get('page')}`)")
+            st.markdown(f"**Extraction method:** `{ndata.get('method')}` · **Confidence:** `{float(ndata.get('confidence', 0.8)):.0%}`")
+            st.info(str(ndata.get("detail", "")), icon=":material/fact_check:")
+
+    with st.expander("Alternate HTML5 Canvas 3D Twin Viewer", on_change="rerun"):
+        reduced_motion = st.checkbox("Reduced motion / 2D fallback mode", value=False, key="pi_reduced_motion")
+        st.iframe(
+            render_3d_digital_twin_html(session_res, reduced_motion=reduced_motion),
+            height=515,
+            alt="Interactive Canvas 3D Property Digital Twin",
+        )
 
 with tabs[1]:
     st.warning(risk_index.disclaimer, title="Scope of Property Evidence Risk Index", icon=":material/shield:")

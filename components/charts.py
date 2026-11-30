@@ -37,7 +37,7 @@ def build_risk_distribution_chart(risk_index: PropertyEvidenceRiskIndex, *, is_3
         style_plotly_figure(fig, title="Risk dimensions · weight and severity", height=460)
         fig.update_layout(
             scene=dict(
-                bgcolor="#0B111E",
+                bgcolor="#FFFFFF",
                 aspectmode="data",
                 xaxis=dict(title=dict(text="Dimension", font=dict(size=14)), tickvals=list(range(len(cats))), ticktext=[c[:18] for c in cats], gridcolor=PALETTE["grid"], tickfont=dict(size=13)),
                 yaxis=dict(title=dict(text="Weight (%)", font=dict(size=14)), gridcolor=PALETTE["grid"], tickfont=dict(size=13)),
@@ -131,7 +131,7 @@ def build_five_dimension_risk_radar(five_risk: List[Dict[str, object]]) -> go.Fi
     style_plotly_figure(fig, title="Property risk dimensions", height=440)
     fig.update_layout(
         polar=dict(
-            bgcolor="rgba(11, 17, 30, 0.96)",
+            bgcolor="rgba(248, 250, 252, 0.96)",
             radialaxis=dict(visible=True, range=[0, 100], gridcolor=PALETTE["grid"], tickfont=dict(family=FONT_FAMILY, size=12, color=PALETTE["muted"])),
             angularaxis=dict(gridcolor=PALETTE["grid"], tickfont=dict(family=FONT_FAMILY, size=13, color=PALETTE["text"])),
         ),
@@ -208,12 +208,12 @@ def build_twelve_dimension_risk_heatmap(risk_items: List[Dict[str, object]]) -> 
             hoverinfo="text",
             showscale=False,
             colorscale=[
-                [0.0, "#111827"],
-                [0.2, "#0284C7"],
-                [0.4, "#10B981"],
-                [0.6, "#F59E0B"],
-                [0.8, "#EF4444"],
-                [1.0, "#991B1B"],
+                [0.0, "#E8EEF4"],
+                [0.2, "#0369A1"],
+                [0.4, "#18794E"],
+                [0.6, "#B45309"],
+                [0.8, "#B42318"],
+                [1.0, "#7F1D1D"],
             ],
             zmin=0,
             zmax=len(sev_levels),

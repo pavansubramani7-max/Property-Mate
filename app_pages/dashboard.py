@@ -7,12 +7,7 @@ import hashlib
 import pandas as pd
 import streamlit as st
 
-from core.workflow_manager import (
-    build_ideal_property_bundle,
-    build_non_ideal_property_bundle,
-    build_sample_sale_deed_pdf,
-    run_verification_session,
-)
+from core.workflow_manager import build_sample_sale_deed_pdf, run_verification_session
 from reporting.dossier_builder import build_25_section_investigation_dossier
 from utils.chatbot_ui import render_property_mate_chatbot
 from utils.ui_helpers import (
@@ -30,8 +25,7 @@ preferred_lang = st.session_state.get("pm_preferred_language", "English")
 st.title("Dashboard — Upload & Investigate Property Records", icon=":material/upload_file:")
 st.caption(
     "Upload Sale Deeds, Mother Deeds, Khata Extracts, Encumbrance Certificates, Tax Receipts, or Scans. "
-    "Property-Mate runs NLP + ML analysis across 7 consolidated sections, computes your Property Buy-Feasibility Score, "
-    "extracts coordinates, checks Lake & Sewage Drain buffers, and renders an interactive property map."
+    "Property-Mate investigates all evidence automatically and builds a complete 27-section intelligence dossier."
 )
 
 session_res = st.session_state.get("pm_verification_session")
@@ -77,18 +71,6 @@ with st.container(border=True):
             disabled=not uploaded_files,
             key="dash_generate_btn",
         )
-        ideal_clicked = st.button(
-            "Run Ideal Property Bundle",
-            icon=":material/verified:",
-            key="dash_ideal_btn",
-            help="3-document approved Indiranagar A-Khata residential parcel (Zero Lake/Drain risk)",
-        )
-        non_ideal_clicked = st.button(
-            "Run Non-Ideal Risk Bundle",
-            icon=":material/warning:",
-            key="dash_non_ideal_btn",
-            help="3-document Bellandur/Yamalur parcel inside Lake + Sewage Drain buffers, B-Khata, Mortgage & Civil Suit",
-        )
         sample_clicked = st.button(
             "Try Sample Sale Deed",
             icon=":material/play_arrow:",
@@ -97,7 +79,7 @@ with st.container(border=True):
         open_existing_clicked = False
         if session_res and session_res.documents:
             open_existing_clicked = st.button(
-                "Open Active 7-Section Report",
+                "Open Active 27-Section Report",
                 icon=":material/picture_as_pdf:",
                 key="dash_report_btn",
             )
@@ -145,32 +127,6 @@ with st.container(border=True):
                 for w in warns:
                     st.warning(w, icon=":material/warning:")
                 st.switch_page("app_pages/analysis_report.py")
-
-    if ideal_clicked or non_ideal_clicked:
-        bundle_items = build_ideal_property_bundle() if ideal_clicked else build_non_ideal_property_bundle()
-        bundle_tag = "ideal_bundle" if ideal_clicked else "non_ideal_bundle"
-        low_conf = float(user_repo.get_setting("ocr_low_confidence_threshold", "70") or 70)
-        res, _, errs = run_verification_session(
-            session_id=st.session_state.pm_session_id,
-            owner_username=user.username,
-            uploaded_items=bundle_items,
-            documents_related=True,
-            preferred_language=preferred_lang,
-            low_conf_threshold=low_conf,
-        )
-        if res and not errs:
-            res.workspace_id = ws_id
-            res.workspace_name = ws_name
-            st.session_state.pm_verification_session = res
-            st.session_state.pm_active_doc_index = 0
-            st.session_state.pm_active_page_num = 1
-            st.session_state.pm_investigation_dossier = build_25_section_investigation_dossier(
-                res, lawyer_reviews=ws_repo.list_lawyer_reviews(ws_id)
-            )
-            for d in res.documents:
-                ws_repo.record_document_index(ws_id, user.username, d.filename, d.selected_category, d.primary_language, d.page_count)
-            ws_repo.log_audit(user.username, user.role.value, "SAMPLE_BUNDLE_ANALYSED", ws_id, details=bundle_tag)
-            st.switch_page("app_pages/analysis_report.py")
 
     if sample_clicked:
         sample_pdf = build_sample_sale_deed_pdf()

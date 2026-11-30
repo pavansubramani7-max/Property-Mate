@@ -4,10 +4,10 @@
 > **"Analyze. Verify. Trust."** — Understand every detail of your property from evidence-linked document analysis.
 
 [![Python](https://img.shields.io/badge/Python-3.13-blue.svg)](https://python.org)
-[![Streamlit](https://img.shields.io/badge/Streamlit-1.57%2B-FF4B4B.svg)](https://streamlit.io)
+[![Streamlit](https://img.shields.io/badge/Streamlit-1.67%2B-FF4B4B.svg)](https://streamlit.io)
 [![FastAPI](https://img.shields.io/badge/FastAPI-REST%20API-009688.svg)](https://fastapi.tiangolo.com)
-[![Tests](https://img.shields.io/badge/Tests-65%20passed%20(13%20modules)-brightgreen.svg)](#testing)
-[![Frontend](https://img.shields.io/badge/LEGIT%20AI-Next.js%2015%20%2B%20Maps-070B14.svg)](#legit-ai-web-platform)
+[![Tests](https://img.shields.io/badge/Tests-63%20passed%20(13%20modules)-brightgreen.svg)](#testing)
+[![Frontend](https://img.shields.io/badge/LEGIT%20AI-Next.js%2015%20%2B%20Three.js-0F172A.svg)](#legit-ai-web-platform)
 [![Languages](https://img.shields.io/badge/Languages-6%20Indic%20Scripts-orange.svg)](#language-support)
 [![ML Models](https://img.shields.io/badge/NumPy%20ML-Zero%20SciPy%20DLL-success.svg)](#ml-models--zero-leakage-audit)
 
@@ -62,31 +62,31 @@ LOGIN (Argon2id + Rate Lockout)
 
 ## UI & Visual Architecture
 
-Property-Mate + LEGIT AI uses a **High-Contrast Obsidian Dark Theme** engineered for long due diligence sessions, crisp readability, and immediate risk hierarchy:
+Property-Mate uses a **Clean White Institutional Theme** designed for high legal readability and uncluttered due diligence workflows:
 
-- **Palette & Typography ([`.streamlit/config.toml`](.streamlit/config.toml), [`styles/main.css`](styles/main.css), [`components/theme.py`](components/theme.py), [`web/src/app/globals.css`](web/src/app/globals.css)):**
-  - Deep obsidian `#070B14` primary canvas, `#0F172A` / `#111827` surface cards, crisp white/slate `#F8FAFC` / `#CBD5E1` typography, warm gold `#E2B756` accents, and semantic green (`#10B981`), amber (`#F59E0B`), and crimson (`#EF4444`) risk alerts.
-  - Consistent **Times New Roman** serif typography with protected `Material Symbols` icon font ligatures and cleanly wrapped tab bars.
-- **Architectural 3D Backdrop & Geospatial Property Maps ([`components/login_gateway.py`](components/login_gateway.py), [`components/property_map.py`](components/property_map.py), [`web/src/components/PropertyMap.tsx`](web/src/components/PropertyMap.tsx)):**
-  - Interactive HTML5 Canvas 3D skyline on the login gateway and subtle ambient backdrop behind workspaces.
-  - Interactive **Geospatial Property, Lake & Stormwater Drain Buffer Map** replaces heavy 3D node graphs in document and dossier views: extracts explicit Lat/Lon coordinates (with user coordinate override), detects proximity to Lakes & Primary Stormwater/Sewage Drains, and highlights **Risk, Boundary, Connectivity & Utility** overlays.
-- **One-Click Ideal vs. Non-Ideal Sample Bundles ([`core/workflow_manager.py`](core/workflow_manager.py), [`validation/feasibility_engine.py`](validation/feasibility_engine.py)):**
-  - **Ideal Property Bundle:** 3 consistent approved Indiranagar A-Khata PDFs (`12.9784° N, 77.6408° E`, Nil EC, zero lake/drain risk) scoring **IDEAL (>= 75/100)**.
-  - **Non-Ideal Risk Bundle:** 3 high-risk Bellandur/Yamalur PDFs (`12.9279° N, 77.6762° E`, Bellandur Lake wetland buffer, primary stormwater & sewage drain corridor, unconverted B-Khata, unreleased mortgage & civil suit) scoring **NOT FEASIBLE (<= 44/100)** with live red buffer alerts.
+- **Palette & Typography ([`.streamlit/config.toml`](.streamlit/config.toml), [`styles/main.css`](styles/main.css), [`components/theme.py`](components/theme.py)):**
+  - White `#FFFFFF` primary canvas, alabaster `#F8FAFC` surfaces/sidebar, midnight slate `#0F172A` high-contrast body text, and antique gold `#9E7316` accents.
+  - Consistent **Times New Roman** serif typography across headings, reports, forms, tables, and Plotly/Canvas visualizations, with explicit protection for `Material Symbols` icon font ligatures.
+- **Architectural 3D Backdrop & Subtle Watermark ([`components/login_gateway.py`](components/login_gateway.py)):**
+  - Full-viewport interactive HTML5 Canvas 3D skyline, orbiting astrolabe rings, geodesic globe, and telemetry badges on the login gateway (`opacity: 0.78` on light `#FFFFFF -> #F8FAFC`), stepping down to a faint fixed `opacity: 0.11` watermark behind authenticated workspaces.
+  - Fully respects `prefers-reduced-motion` and cleans up animation frames on `pagehide`.
+- **Streamlined Navigation ([`app.py`](app.py)):**
+  - Focused sidebar exposes the core investigation workflow (**Upload & Investigate**, **Intelligence Report**, **Document Viewer**, **3D Knowledge Hub**, **AI Assistant**) plus **Language Centre**, **Security & Audit**, and role-gated **Lawyer Review** / **Administration**.
+  - Secondary and compatibility routes remain registered in `st.navigation(..., visibility="hidden")` so deep links and `st.switch_page(...)` transitions work cleanly without crowding the sidebar.
 
 ---
 
-## 7-Section Consolidated Dossier & 27-Section Legal Index
+## 27-Section Property Intelligence Dossier
 
-The Dossier Engine ([`database/dossier_models.py`](database/dossier_models.py), [`reporting/dossier_builder.py`](reporting/dossier_builder.py)) compiles every uploaded record and presents **7 consolidated, scannable master sections** (`sections_7`) in the UI while retaining the full **27-section index (`sections_27`)** internally and for formal exports:
+The Dossier Engine ([`database/dossier_models.py`](database/dossier_models.py), [`reporting/dossier_builder.py`](reporting/dossier_builder.py)) compiles every uploaded record into a unified **27-Section Dossier** inside full-width tabs in [`app_pages/analysis_report.py`](app_pages/analysis_report.py):
 
-1. **Executive Buy-Feasibility Verdict & Decision** (0–100 NLP+ML Score, Sub-scores & Classifier Confidence)
-2. **Geospatial Location, Lake & Stormwater Drain Safety** (Extracted Lat/Lon, Buffer Distances & Identity Table)
-3. **Ownership, Root of Title & Chronological Chain** (Transfer history & Root span)
-4. **Municipal Khata, Zoning, Taxes & Government Approvals** (A/B-Khata status, DC conversion & statutory flags)
-5. **Encumbrances, Loans, Litigation & Financial Terms** (Mortgages, Reconveyance checks, Civil Suits & Consideration)
-6. **Parties, Document Forensics, Discrepancies & Missing Records** (Role entities, OCR/spelling mismatches & Checklist gaps)
-7. **Evidence Citations, 12-Category Risk & Buyer Action Plan** (Exact document+page anchors, 12 risk domains & Verification steps)
+| Range | Sections Included |
+|---|---|
+| **SEC-01 to SEC-05** · Identity & Parties | `01` Executive Intelligence Summary · `02` Property Identity Intelligence · `03` Document Inventory and Forensic Analysis · `04` Party and Entity Intelligence · `05` Property Classification |
+| **SEC-06 to SEC-11** · Title & Authority | `06` Root of Title Investigation · `07` Chain of Title Analysis · `08` Ownership Intelligence · `09` Succession and Inheritance Intelligence · `10` Authority and Transfer Validity Review · `11` Transaction Intelligence |
+| **SEC-12 to SEC-17** · Finance & Disputes | `12` Financial Intelligence · `13` Encumbrance Intelligence · `14` Tax and Statutory Dues · `15` Financial Obligation Intelligence · `16` Litigation and Dispute Intelligence · `17` Government and Restriction Intelligence |
+| **SEC-18 to SEC-21** · Revenue & Survey | `18` Revenue and Land-Record Intelligence · `19` Land-Use and Zoning Intelligence · `20` Building and Regulatory Approval Intelligence · `21` Survey, Boundary and Access Intelligence |
+| **SEC-22 to SEC-27** · Evidence & Assessment | `22` Evidence Intelligence · `23` Inconsistency and Anomaly Intelligence · `24` Risk Intelligence Engine (12 Categories) · `25` Missing Document Intelligence · `26` External Record Verification · `27` Final Property Intelligence Assessment |
 
 ### Multi-Format Report Exports ([`reporting/report_generator.py`](reporting/report_generator.py), [`reporting/intelligence_report_engine.py`](reporting/intelligence_report_engine.py), [`reporting/pdf_builder.py`](reporting/pdf_builder.py))
 - **PDF Dossier (`.pdf`):** Section-selectable black-and-gold/institutional ReportLab report with cover page, TOC, page numbering, and full 6-language numeral/script support.
