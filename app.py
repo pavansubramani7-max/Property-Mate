@@ -1,0 +1,318 @@
+"""Property-Mate Enterprise — Calm High-Contrast Upload-to-Intelligence Platform."""
+
+from __future__ import annotations
+
+import streamlit as st
+
+from components.login_gateway import (
+    render_3d_architectural_showcase_html,
+    render_enterprise_logo_html,
+    render_left_brand_column_html,
+    render_privacy_shield_banner_html,
+)
+from components.theme import inject_enterprise_theme
+from core.authentication import logout_cleanup
+from core.rbac import has_capability, role_display_name
+from core.session_manager import enforce_active_session, init_session_state, record_login
+from database.models import UserRole
+from nlp.translator import SUPPORTED_LANGUAGES
+from utils.ui_helpers import (
+    ensure_active_workspace,
+    get_auth_service,
+    get_user_repository,
+    get_workspace_repository,
+    safe_language_index,
+)
+
+st.set_page_config(
+    page_title="Property-Mate Enterprise · AI Property Intelligence",
+    page_icon=":material/verified_user:",
+    layout="wide",
+    initial_sidebar_state="auto",
+)
+inject_enterprise_theme()
+
+auth_service = get_auth_service()
+ws_repo = get_workspace_repository()
+user_repo = get_user_repository()
+init_session_state(st.session_state)
+current_user = enforce_active_session(st.session_state, auth_service)
+
+if current_user is None:
+    st.html(
+        """
+        <style>
+          [data-testid="stHeader"],
+          [data-testid="stToolbar"],
+          [data-testid="stSidebar"],
+          [data-testid="collapsedControl"] { display: none !important; }
+          .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] { background: transparent !important; }
+          [data-testid="stMainBlockContainer"] {
+            position: relative !important;
+            z-index: 2 !important;
+            max-width: 1260px !important;
+            margin: 0 auto !important;
+            padding: 2.5rem 2rem 2rem 2rem !important;
+          }
+          [data-testid="stElementContainer"]:has(iframe[title="Interactive 3D Architectural Skyline Backdrop"]) {
+            position: fixed !important;
+            inset: 0 !important;
+            height: 0 !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            z-index: 0 !important;
+            pointer-events: none !important;
+          }
+          iframe[title="Interactive 3D Architectural Skyline Backdrop"] {
+            position: fixed !important;
+            inset: 0 !important;
+            width: 100vw !important;
+            height: 100vh !important;
+            border: none !important;
+            z-index: 0 !important;
+            pointer-events: none !important;
+          }
+        </style>
+        """
+    )
+    st.iframe(
+        render_3d_architectural_showcase_html(ambient=False),
+        height=1,
+        alt="Interactive 3D Architectural Skyline Backdrop",
+    )
+
+    col_brand, col_auth = st.columns([1.22, 1.0], gap="large", vertical_alignment="top")
+
+    with col_brand:
+        st.html(render_enterprise_logo_html())
+        st.title("Property-Mate Enterprise")
+        st.html(render_left_brand_column_html())
+
+    with col_auth:
+        with st.container(border=True):
+            auth_tab_in, auth_tab_reg, auth_tab_rec = st.tabs(
+                ["Sign in", "Create account", "Reset password"]
+            )
+
+            with auth_tab_in:
+                st.subheader("Welcome Back")
+                st.caption("Access your secure Property-Mate Upload-to-Intelligence gateway.")
+
+                if st.session_state.get("pm_session_expired_notice"):
+                    st.warning(
+                        "Your previous authenticated session expired due to inactivity. Temporary files and tokens were cleared; reauthenticate below.",
+                        title="Session Expired",
+                        icon=":material/timer_off:",
+                    )
+
+                with st.form("pm_login_form", border=False):
+                    username = st.text_input(
+                        "Username or registered account identifier",
+                        key="login_username",
+                        placeholder="Enter username",
+                        autocomplete="username",
+                    )
+                    password = st.text_input(
+                        "Password",
+                        type="password",
+                        key="login_password",
+                        placeholder="Enter password",
+                        autocomplete="current-password",
+                    )
+                    privacy_ack = st.checkbox(
+                        "Process uploads in isolated session storage with opt-in external AI disabled by default",
+                        value=True,
+                        key="login_privacy_ack",
+                    )
+                    submitted = st.form_submit_button(
+                        "SECURE ACCESS",
+                        type="primary",
+                        icon=":material/lock:",
+                        width="stretch",
+                    )
+
+                if submitted:
+                    if not privacy_ack:
+                        st.warning("Confirm privacy handling to proceed.", icon=":material/privacy_tip:")
+                    elif not username.strip() or not password:
+                        st.error("Please enter both username and password.", icon=":material/error:")
+                    else:
+                        rate_info = auth_service.get_rate_limit_status(username)
+                        if int(rate_info["locked_seconds_remaining"]) > 0:
+                            rem_s = int(rate_info["locked_seconds_remaining"])
+                            st.error(
+                                f"Too many failed attempts. Account cooldown active ({rem_s}s remaining).",
+                                title="Rate Limit Cooldown Active",
+                                icon=":material/timer:",
+                            )
+                        else:
+                            with st.status("Validating credentials...", expanded=False) as auth_status:
+                                user, err = auth_service.authenticate(username, password)
+                                if user is not None:
+                                    auth_status.update(label="Establishing secure session...", state="running")
+                                    record_login(st.session_state, user)
+                                    ws_repo.log_audit(
+                                        user.username,
+                                        user.role.value,
+                                        "USER_LOGIN",
+                                        details=f"fp={st.session_state.pm_session_fingerprint}; mode=upload_to_intelligence",
+                                    )
+                                    auth_status.update(label="Identity verified. Welcome to Property-Mate.", state="complete")
+                                    st.rerun()
+                                else:
+                                    ws_repo.log_audit(
+                                        username.strip()[:32],
+                                        "anonymous",
+                                        "USER_LOGIN_FAILED",
+                                        details="Authentication rejected or cooldown triggered",
+                                    )
+                                    auth_status.update(label="Authentication failed", state="error")
+                                    st.error(err, title="Authentication Declined", icon=":material/lock:")
+
+            with auth_tab_reg:
+                with st.form("pm_register_form", border=False):
+                    reg_user = st.text_input("New username", key="reg_username")
+                    reg_name = st.text_input("Full name", key="reg_fullname")
+                    reg_org = st.text_input("Organisation (optional)", value="Personal", key="reg_org")
+                    reg_role = st.selectbox("Account role", ["customer", "lawyer", "consultant", "builder"], key="reg_role")
+                    reg_pass = st.text_input("Password (min 8 chars, upper + lower + digit)", type="password", key="reg_password")
+                    if st.form_submit_button("Create Account", icon=":material/person_add:", width="stretch"):
+                        created, reg_err = auth_service.register_user(
+                            reg_user, reg_name, reg_pass, role=UserRole(reg_role), organisation=reg_org
+                        )
+                        if created is not None:
+                            ws_repo.log_audit(created.username, created.role.value, "USER_REGISTERED")
+                            st.success(f"Account '{created.username}' created. Switch to Sign in above.")
+                        else:
+                            st.error(reg_err)
+
+            with auth_tab_rec:
+                with st.form("pm_recovery_form", border=False):
+                    rv_user = st.text_input("Username", key="rec_username")
+                    rv_name = st.text_input("Registered Full Name", key="rec_fullname")
+                    rv_pass = st.text_input("New Password (min 8 chars, upper + lower + digit)", type="password", key="rec_password")
+                    if st.form_submit_button("Verify & Reset Password", icon=":material/key:", width="stretch"):
+                        ok_rv, msg_rv = auth_service.reset_password_verified(rv_user, rv_name, rv_pass)
+                        if ok_rv:
+                            ws_repo.log_audit(rv_user.strip()[:32], "anonymous", "PASSWORD_RESET_SUCCESS")
+                            st.success(msg_rv)
+                        else:
+                            st.error(msg_rv)
+
+        st.html(render_privacy_shield_banner_html())
+        timeout_mins = user_repo.get_setting("session_timeout_minutes", "30")
+        with st.expander("Security Architecture & Demo Accounts", expanded=False):
+            st.markdown(
+                f"- **Argon2id + Rate Limiting:** 5-attempt lockout, randomized session IDs & {timeout_mins}-min idle timeout.\n"
+                f"- **Session Isolation:** Uploaded files stay isolated to temporary session storage & purge on logout/download.\n"
+                f"- **Demo Accounts:** Customer `demo_user` / `User@PropertyMate1` · Lawyer `lawyer_demo` / `Lawyer@PropertyMate1` · "
+                f"Enterprise `enterprise_demo` / `Enterprise@PropertyMate1` · Admin `admin` / `Admin@PropertyMate1`"
+            )
+    st.stop()
+
+# Active workspace bucket + subtle fixed 3D skyline watermark (zero vertical layout space)
+ws_id, ws_name = ensure_active_workspace(current_user)
+
+st.html(
+    """
+    <style>
+      .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] { background: transparent !important; }
+      [data-testid="stMainBlockContainer"] { position: relative !important; z-index: 2 !important; }
+      [data-testid="stElementContainer"]:has(iframe[title="Workspace 3D Watermark Background"]) {
+        position: fixed !important;
+        inset: 0 !important;
+        height: 0 !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        z-index: 0 !important;
+        pointer-events: none !important;
+      }
+      iframe[title="Workspace 3D Watermark Background"] {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        height: 100vh !important;
+        border: none !important;
+        z-index: 0 !important;
+        pointer-events: none !important;
+      }
+    </style>
+    """
+)
+st.iframe(
+    render_3d_architectural_showcase_html(ambient=True),
+    height=1,
+    alt="Workspace 3D Watermark Background",
+)
+
+# Clean, calm Sidebar Rail (minimal metadata + focused navigation)
+with st.sidebar:
+    st.html(
+        f"""
+        <div class="pm-sidebar-card">
+          <div class="pm-sidebar-title">PROPERTY-MATE™</div>
+          <div class="pm-sidebar-meta">
+            <strong>{current_user.full_name}</strong><br/>
+            {role_display_name(current_user.role)} · {current_user.organisation}
+          </div>
+        </div>
+        """
+    )
+
+    st.session_state.pm_preferred_language = st.selectbox(
+        "Explanation language",
+        SUPPORTED_LANGUAGES,
+        index=safe_language_index(st.session_state.get("pm_preferred_language", "English")),
+        key="sidebar_lang_select",
+    )
+
+    if st.button("Sign out", icon=":material/logout:", width="stretch", key="sidebar_logout_btn"):
+        ws_repo.log_audit(current_user.username, current_user.role.value, "USER_LOGOUT", ws_id)
+        logout_cleanup(st.session_state)
+        st.rerun()
+
+# Focused visible sidebar pages + hidden compatibility routes (keeps all st.switch_page routes & tests intact)
+NAV_SECTIONS = [
+    ("Investigate", [
+        ("dashboard", "app_pages/dashboard.py", "Upload & Investigate", ":material/upload_file:", "Upload property files and run the 10-stage AI investigation.", "visible"),
+        ("complete_reports", "app_pages/analysis_report.py", "Intelligence Report", ":material/picture_as_pdf:", "27-section Property Intelligence Dossier & PDF export.", "visible"),
+        ("ai_analysis", "app_pages/document_analysis.py", "Document Viewer", ":material/document_scanner:", "Multi-color event highlights, entities & translation.", "visible"),
+        ("property_intelligence", "app_pages/property_intelligence.py", "3D Knowledge Hub", ":material/hub:", "3D Ownership, Encumbrance, Spatial & Risk graphs.", "visible"),
+        ("ai_assistant", "app_pages/ai_assistant.py", "AI Assistant", ":material/smart_toy:", "Evidence-grounded property legal assistant.", "visible"),
+    ]),
+    ("Governance", [
+        ("language_centre", "app_pages/language_centre.py", "Language Centre", ":material/translate:", "Multilingual legal terminology & translation.", "visible"),
+        ("security_audit", "app_pages/security_audit.py", "Security & Audit", ":material/security:", "Hash-chained audit logs, consent & privacy controls.", "visible"),
+        ("lawyer_review", "app_pages/lawyer_review.py", "Lawyer Review", ":material/gavel:", "Human advocate review & annotations.", "visible"),
+        ("administration", "app_pages/admin_panel.py", "Administration", ":material/admin_panel_settings:", "Platform user & role administration.", "visible"),
+    ]),
+    ("Additional Tools", [
+        ("upload_documents", "app_pages/home.py", "Batch Upload", ":material/cloud_upload:", "Batch multi-document uploader.", "hidden"),
+        ("record_comparison", "app_pages/record_comparison.py", "Compare Documents", ":material/compare_arrows:", "Cross-document comparison.", "hidden"),
+        ("chronology", "app_pages/chronology.py", "Chronology", ":material/timeline:", "Ownership & transaction chronology.", "hidden"),
+        ("document_manager", "app_pages/document_manager_page.py", "Document Archive", ":material/folder:", "Uploaded file metadata & SHA-256 checksums.", "hidden"),
+        ("my_properties", "app_pages/my_properties.py", "Properties & History", ":material/history:", "Property investigations list.", "hidden"),
+        ("client_management", "app_pages/client_management.py", "Clients", ":material/group:", "Client records.", "hidden"),
+        ("real_estate_portfolio", "app_pages/portfolio.py", "Valuation Analytics", ":material/business:", "Consideration & comparable metrics.", "hidden"),
+        ("team_collaboration", "app_pages/team_collaboration.py", "Team", ":material/groups:", "Collaborator assignments.", "hidden"),
+        ("analytics", "app_pages/analytics.py", "Risk Analytics", ":material/analytics:", "OCR confidence & risk distribution.", "hidden"),
+        ("evaluation_models", "app_pages/evaluation_benchmark.py", "Model Benchmarks", ":material/fact_check:", "CER/WER/F1/FPR benchmarks.", "hidden"),
+        ("settings", "app_pages/settings.py", "Settings", ":material/settings:", "Application preferences.", "hidden"),
+    ]),
+]
+
+nav_dict = {}
+for group_title, items in NAV_SECTIONS:
+    group_pages = []
+    for cap, path, title, icon, help_txt, vis in items:
+        if has_capability(current_user.role, cap):
+            group_pages.append(
+                st.Page(path, title=title, icon=icon, help=help_txt, url_path=cap, visibility=vis)
+            )
+    if group_pages:
+        nav_dict[group_title] = group_pages
+
+active_page = st.navigation(nav_dict, position="sidebar")
+active_page.run()

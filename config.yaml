@@ -1,0 +1,27 @@
+# Property-Mate Application Configuration
+app:
+  name: "Property-Mate"
+  tagline: "Understand your property. Know your documents. Make informed decisions."
+  version: "1.0.0"
+
+privacy:
+  temp_base_dir: "data/tmp"
+  temp_expiry_minutes: 30
+  session_timeout_minutes: 30
+  persist_documents: false
+  log_sensitive_fields: false
+
+ocr:
+  default_languages: ["eng", "kan", "hin"]
+  low_confidence_threshold: 70
+  render_dpi: 180
+  enable_preprocessing: true
+
+validation:
+  fuzzy_name_threshold: 82
+  min_survey_confidence: 65
+
+auth:
+  database_path: "data/property_mate.db"
+  allow_remember_me: false
+  min_password_length: 8

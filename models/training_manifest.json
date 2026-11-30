@@ -1,0 +1,90 @@
+{
+  "schema_version": "3.0.0",
+  "trained_at_utc": "2026-11-29T11:03:46.056242+00:00",
+  "seed": 42,
+  "runtime_backend": "pure_numpy_2.5.5_zero_scipy",
+  "zero_leakage_audit": {
+    "deed_corpus": {
+      "train_count": 594,
+      "eval_count": 26,
+      "exact_overlap": 0,
+      "near_duplicate_overlap": 0,
+      "jaccard_threshold": 0.85,
+      "zero_leakage_verified": true,
+      "flagged_eval_indices": []
+    },
+    "language_corpus": {
+      "train_count": 186,
+      "eval_count": 26,
+      "exact_overlap": 0,
+      "near_duplicate_overlap": 0,
+      "jaccard_threshold": 0.85,
+      "zero_leakage_verified": true,
+      "flagged_eval_indices": []
+    },
+    "all_clean": true
+  },
+  "models": {
+    "deed_classifier": {
+      "version": "3.0.0",
+      "weights_file": "deed_classifier_weights.json",
+      "sha256": "2957a1b7c3714b3ac4fed4fb03c62b9e4f6616b299aa30c9565ad5bc6ebf3b95",
+      "metrics": {
+        "num_samples_total": 594,
+        "num_train": 481,
+        "num_val": 113,
+        "num_classes": 28,
+        "num_features": 8500,
+        "train_accuracy": 1.0,
+        "val_accuracy": 0.9735,
+        "val_macro_f1": 0.9688,
+        "val_loss": 0.3733,
+        "ece_before_calibration": 0.201741,
+        "ece_after_calibration": 0.032148,
+        "temperature": 0.5,
+        "five_fold_cv": {
+          "cv_folds": 5,
+          "cv_accuracy": 0.9798,
+          "cv_macro_f1": 0.9795
+        }
+      }
+    },
+    "language_detector": {
+      "version": "3.0.0",
+      "weights_file": "language_detector_weights.json",
+      "sha256": "35675c21393907bcc9bdd5a0e3c84a6baf4ac294728285e07ee7b74eed0b0f03",
+      "metrics": {
+        "num_samples_total": 186,
+        "num_train": 155,
+        "num_val": 31,
+        "num_classes": 6,
+        "num_features": 4500,
+        "train_accuracy": 1.0,
+        "val_accuracy": 1.0,
+        "val_macro_f1": 1.0,
+        "val_loss": 0.0033,
+        "ece_before_calibration": 0.00323,
+        "ece_after_calibration": 1e-06,
+        "temperature": 0.35
+      }
+    },
+    "discrepancy_classifier": {
+      "version": "3.0.0",
+      "weights_file": "discrepancy_classifier_weights.json",
+      "sha256": "3f7ffa44492da38950d68cb00fd734e1cb88272b134255bd0c8c83e09c5c481a",
+      "metrics": {
+        "num_samples_total": 360,
+        "num_train": 288,
+        "num_val": 72,
+        "num_classes": 6,
+        "train_accuracy": 0.9757,
+        "val_accuracy": 0.9861,
+        "val_macro_f1": 0.9872,
+        "brier_score": 0.016525,
+        "ece_before_calibration": 0.042091,
+        "ece_after_calibration": 0.009451,
+        "temperature": 0.45
+      }
+    }
+  }
+}
