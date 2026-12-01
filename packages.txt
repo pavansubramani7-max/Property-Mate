@@ -1,0 +1,9 @@
+tesseract-ocr
+tesseract-ocr-eng
+tesseract-ocr-kan
+tesseract-ocr-hin
+tesseract-ocr-tam
+tesseract-ocr-tel
+tesseract-ocr-mal
+libgl1
+libglib2.0-0

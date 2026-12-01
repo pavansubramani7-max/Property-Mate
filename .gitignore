@@ -17,5 +17,8 @@ web/node_modules/
 web/.next/
 web/out/
 web/.env.local
+web/tsconfig.tsbuildinfo
+Property Mate 2.0/
+sample_test_bundles/
 .DS_Store
 Thumbs.db
