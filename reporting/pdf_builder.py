@@ -137,9 +137,6 @@ def build_pdf_report_bytes(
         """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
         @page {
             margin: 18mm 14mm 18mm 14mm;
-            @top-right { content: "PROPERTY-MATE ENTERPRISE · 7-SECTION MASTER DOSSIER"; font-family: "Times New Roman", serif; font-size: 7.5pt; color: #2F4A63; }
-            @bottom-left { content: "Document-Evidence Intelligence · Not a Legal Title Guarantee"; font-family: "Times New Roman", serif; font-size: 7.5pt; color: #64748B; }
-            @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: "Times New Roman", serif; font-size: 7.5pt; color: #131B2B; }
         }
         body { font-family: "Times New Roman", "Nirmala UI", "Noto Sans", serif; font-size: 9.2pt; color: #131B2B; line-height: 1.48; }
         .cover { border: 2px solid #2F4A63; border-top: 6px solid #131B2B; padding: 16px 20px; background: #CFEAE0; margin-bottom: 12px; border-radius: 6px; }

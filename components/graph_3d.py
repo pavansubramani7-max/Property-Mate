@@ -149,8 +149,8 @@ def build_evidence_networkx_graph(
                     document=doc.filename,
                     page=cl.page_number,
                     method="clause_classifier",
-                    confidence=round(float(cl.confidence or 80.0) / 100.0, 2),
-                    detail=f"Clause '{cl.clause_type}': {cl.raw_text[:140]}",
+                    confidence=round(float(cl.confidence or 0.85) / 100.0 if float(cl.confidence or 0.85) > 1.0 else float(cl.confidence or 0.85), 2),
+                    detail=f"Clause '{cl.clause_type}': {(cl.snippet or cl.explanation or '')[:140]}",
                 )
                 G.add_edge(doc_nid, lnid, relation="CONTAINS_CLAUSE")
                 G.add_edge(prop_id, lnid, relation="HAS_RESTRICTION")

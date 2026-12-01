@@ -200,6 +200,10 @@ session_res.preferred_language = chosen_report_lang
 st.session_state.pm_preferred_language = chosen_report_lang
 
 has_indic_bundle = any(d.primary_language != "English" for d in session_res.documents)
+if "report_mode_select" not in st.session_state:
+    st.session_state["report_mode_select"] = (
+        "Full Translated Report" if (chosen_report_lang != "English" or has_indic_bundle) else "Bilingual"
+    )
 if st.session_state.get("_last_report_lang") != chosen_report_lang:
     st.session_state["_last_report_lang"] = chosen_report_lang
     st.session_state["report_mode_select"] = (
@@ -211,7 +215,6 @@ if st.session_state.get("_last_report_lang") != chosen_report_lang:
 report_mode = c_f3.selectbox(
     "Language mode",
     ["Full Translated Report", "Bilingual", "Original-language"],
-    index=0 if (chosen_report_lang != "English" or has_indic_bundle) else 1,
     key="report_mode_select",
 )
 active_mode = report_mode or ("Full Translated Report" if (chosen_report_lang != "English" or has_indic_bundle) else "Bilingual")
