@@ -7,8 +7,6 @@ import streamlit as st
 from components.login_gateway import (
     render_3d_architectural_showcase_html,
     render_enterprise_logo_html,
-    render_left_brand_column_html,
-    render_privacy_shield_banner_html,
 )
 from components.theme import inject_enterprise_theme
 from core.authentication import logout_cleanup
@@ -50,17 +48,50 @@ if current_user is None:
           [data-testid="stMainBlockContainer"] {
             position: relative !important;
             z-index: 2 !important;
-            max-width: 560px !important;
+            max-width: 580px !important;
             margin: 0 auto !important;
-            padding: 2.2rem 1.4rem 2rem 1.4rem !important;
+            padding: 1.8rem 1.25rem 2.2rem 1.25rem !important;
           }
+          [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlockBorderWrapper"],
           [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlockBorderWrapper"] > div {
-            background: rgba(255, 255, 255, 0.90) !important;
-            backdrop-filter: blur(18px) !important;
-            -webkit-backdrop-filter: blur(18px) !important;
-            border: 1px solid rgba(15, 91, 87, 0.22) !important;
-            box-shadow: 0 18px 44px rgba(15, 91, 87, 0.09) !important;
+            background: rgba(255, 255, 255, 0.96) !important;
+            backdrop-filter: blur(20px) !important;
+            -webkit-backdrop-filter: blur(20px) !important;
+            border: 1px solid #C5D6DD !important;
+            border-top: 4px solid #2F4A63 !important;
+            border-radius: 18px !important;
+            padding: 1.35rem 1.45rem 1.5rem 1.45rem !important;
+            box-shadow: 0 22px 52px rgba(19, 27, 43, 0.12) !important;
             animation: pmPptCardFade 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both !important;
+          }
+          [data-testid="stMainBlockContainer"] [data-baseweb="tab-list"] {
+            background: #EDF3F6 !important;
+            border: 1px solid #C5D6DD !important;
+            border-radius: 11px !important;
+            padding: 4px !important;
+            gap: 4px !important;
+            margin-bottom: 0.75rem !important;
+          }
+          [data-testid="stMainBlockContainer"] [data-baseweb="tab"] {
+            flex: 1 1 0 !important;
+            justify-content: center !important;
+            border: none !important;
+            border-radius: 8px !important;
+            background: transparent !important;
+            color: #2F4A63 !important;
+            padding: 0.52rem 0.75rem !important;
+          }
+          [data-testid="stMainBlockContainer"] [aria-selected="true"][data-baseweb="tab"] {
+            background: #FFFFFF !important;
+            color: #131B2B !important;
+            border: 1px solid #C5D6DD !important;
+            border-top: 2.5px solid #5B91A3 !important;
+            margin-bottom: 0 !important;
+            box-shadow: 0 2px 8px rgba(19, 27, 43, 0.08) !important;
+          }
+          [data-testid="stMainBlockContainer"] .pm-login-brand-lockup {
+            justify-content: center !important;
+            margin-bottom: 0.15rem !important;
           }
           [data-testid="stMainBlockContainer"] h1 {
             text-align: center !important;
@@ -116,7 +147,7 @@ if current_user is None:
 
     st.html(render_enterprise_logo_html())
     st.title("Property-Mate")
-    st.html("<div class='pm-login-title-wrap'><div class='pm-ppt-accent-rule'></div><div class='pm-login-anim-sub'>PRIVATE UPLOAD-TO-INTELLIGENCE · OWNER-GATED ACCESS</div></div>")
+    st.html("<div class='pm-login-title-wrap'><div class='pm-ppt-accent-rule'></div><div class='pm-login-anim-sub'>INTELLIGENT PROPERTY &amp; LEGAL DUE DILIGENCE</div></div>")
 
     with st.container(border=True):
         auth_tab_in, auth_tab_reg, auth_tab_rec = st.tabs(
@@ -126,7 +157,7 @@ if current_user is None:
         with auth_tab_in:
             if st.session_state.get("pm_session_expired_notice"):
                 st.warning(
-                    "Your previous authenticated session expired due to inactivity. Temporary files and tokens were cleared; sign in again below.",
+                    "Your previous authenticated session expired due to inactivity. Sign in again below.",
                     title="Session Expired",
                     icon=":material/timer_off:",
                 )
@@ -145,22 +176,15 @@ if current_user is None:
                     placeholder="Enter password",
                     autocomplete="current-password",
                 )
-                privacy_ack = st.checkbox(
-                    "Isolate files to session temp vault & disable external AI by default",
-                    value=True,
-                    key="login_privacy_ack",
-                )
                 submitted = st.form_submit_button(
-                    "Sign in securely",
+                    "Sign in",
                     type="primary",
                     icon=":material/lock:",
                     width="stretch",
                 )
 
             if submitted:
-                if not privacy_ack:
-                    st.warning("Confirm privacy handling to proceed.", icon=":material/privacy_tip:")
-                elif not username.strip() or not password:
+                if not username.strip() or not password:
                     st.error("Please enter both username and password.", icon=":material/error:")
                 else:
                     rate_info = auth_service.get_rate_limit_status(username)
@@ -196,19 +220,28 @@ if current_user is None:
                                 st.error(err, title="Authentication Declined", icon=":material/lock:")
 
         with auth_tab_reg:
-            st.caption("New accounts require owner permission (enter your Owner Invite Code or wait for administrator approval).")
+            st.caption("Enter your invite code for instant activation or request administrator approval.")
             with st.form("pm_register_form", border=False):
-                reg_user = st.text_input("New username", key="reg_username")
-                reg_name = st.text_input("Full name", key="reg_fullname")
-                reg_org = st.text_input("Organisation (optional)", value="Personal", key="reg_org")
-                reg_role = st.selectbox("Requested role", ["customer", "lawyer", "consultant", "builder"], key="reg_role")
-                reg_code = st.text_input(
-                    "Owner Permission Code (optional — leave blank to request approval)",
+                rg1, rg2 = st.columns(2)
+                reg_user = rg1.text_input("Username", key="reg_username", placeholder="Choose username")
+                reg_name = rg2.text_input("Full name", key="reg_fullname", placeholder="Your full name")
+                rg3, rg4 = st.columns(2)
+                reg_org = rg3.text_input("Organisation", value="Personal", key="reg_org")
+                reg_role = rg4.selectbox("Role", ["customer", "lawyer", "consultant", "builder"], key="reg_role")
+                rg5, rg6 = st.columns(2)
+                reg_code = rg5.text_input(
+                    "Invite Code (optional)",
                     type="password",
                     key="reg_invite_code",
+                    placeholder="Leave blank if none",
                 )
-                reg_pass = st.text_input("Password (min 8 chars, upper + lower + digit)", type="password", key="reg_password")
-                if st.form_submit_button("Request Account Access", type="primary", icon=":material/person_add:", width="stretch"):
+                reg_pass = rg6.text_input(
+                    "Password",
+                    type="password",
+                    key="reg_password",
+                    placeholder="8+ chars, Aa1",
+                )
+                if st.form_submit_button("Create Account", type="primary", icon=":material/person_add:", width="stretch"):
                     created, reg_err = auth_service.register_user(
                         reg_user,
                         reg_name,
@@ -221,22 +254,23 @@ if current_user is None:
                     if created is not None and reg_err == "PENDING_OWNER_APPROVAL":
                         ws_repo.log_audit(created.username, created.role.value, "USER_APPROVAL_REQUESTED")
                         st.info(
-                            f"Request submitted for '{created.username}'. Access remains locked until the owner approves your account in Administration.",
-                            title="Pending Owner Permission",
+                            f"Request submitted for '{created.username}'. Pending administrator approval.",
+                            title="Pending Approval",
                             icon=":material/verified_user:",
                         )
                     elif created is not None:
                         ws_repo.log_audit(created.username, created.role.value, "USER_REGISTERED_WITH_CODE")
-                        st.success(f"Owner invite verified! Account '{created.username}' is active — sign in above.")
+                        st.success(f"Account '{created.username}' activated — sign in above.")
                     else:
                         st.error(reg_err)
 
         with auth_tab_rec:
             with st.form("pm_recovery_form", border=False):
-                rv_user = st.text_input("Username", key="rec_username")
-                rv_name = st.text_input("Registered Full Name", key="rec_fullname")
-                rv_pass = st.text_input("New Password (min 8 chars, upper + lower + digit)", type="password", key="rec_password")
-                if st.form_submit_button("Verify & Reset Password", icon=":material/key:", width="stretch"):
+                rc1, rc2 = st.columns(2)
+                rv_user = rc1.text_input("Username", key="rec_username", placeholder="Your username")
+                rv_name = rc2.text_input("Registered Full Name", key="rec_fullname", placeholder="Full name")
+                rv_pass = st.text_input("New Password (8+ chars, upper + lower + digit)", type="password", key="rec_password")
+                if st.form_submit_button("Reset Password", type="primary", icon=":material/key:", width="stretch"):
                     ok_rv, msg_rv = auth_service.reset_password_verified(rv_user, rv_name, rv_pass)
                     if ok_rv:
                         ws_repo.log_audit(rv_user.strip()[:32], "anonymous", "PASSWORD_RESET_SUCCESS")
@@ -244,7 +278,6 @@ if current_user is None:
                     else:
                         st.error(msg_rv)
 
-    st.html(render_privacy_shield_banner_html())
     st.stop()
 
 # Active workspace bucket + subtle fixed 3D skyline watermark (zero vertical layout space)

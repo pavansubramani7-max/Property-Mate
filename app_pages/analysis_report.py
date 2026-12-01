@@ -262,7 +262,7 @@ with tab_dossier:
             if q_l and q_l not in blob and not any(q_l in str(r).lower() for tb in sec_tables for r in tb.get("rows", [])):
                 continue
             rendered_any = True
-            is_open = bool(expand_all_sec or (sec["section_number"] == toc_jump) or (toc_jump == 0 and sec["section_number"] in {1, 2, 3}) or q_l)
+            is_open = bool(expand_all_sec or (sec["section_number"] == toc_jump) or (toc_jump == 0 and sec["section_number"] in {1, 7}) or q_l)
             do_tr_sec = (chosen_report_lang != "English" or has_indic_bundle) and active_mode != "Original-language"
             raw_hdr = f"{sec['section_number']}. {sec['title']}"
             sec_title_ui = (
@@ -276,6 +276,14 @@ with tab_dossier:
                 else sec["summary"]
             )
             with st.expander(sec_title_ui, expanded=is_open):
+                if sec.get("is_master_section") and sec.get("master_highlight"):
+                    hl_disp = _html.escape(str(sec["master_highlight"]).replace("**", ""))
+                    st.html(
+                        f"<div style='background:linear-gradient(135deg,#CFEAE0 0%,#F4F8FA 100%);"
+                        f"border:1.5px solid #2F4A63;border-left:6px solid #131B2B;border-radius:10px;"
+                        f"padding:0.75rem 1rem;margin-bottom:0.55rem;color:#131B2B;font-weight:600;font-size:0.98rem;'>"
+                        f"{hl_disp}</div>"
+                    )
                 concept_k = str(sec.get("concept_key") or "")
                 if concept_k:
                     st.html(

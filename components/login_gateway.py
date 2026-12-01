@@ -11,19 +11,19 @@ def render_enterprise_logo_html() -> str:
         <svg viewBox="0 0 64 64" width="52" height="52" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <linearGradient id="pmGoldGrad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#14B8A6"/>
-              <stop offset="50%" stop-color="#0F766E"/>
-              <stop offset="100%" stop-color="#0F5B57"/>
+              <stop offset="0%" stop-color="#5B91A3"/>
+              <stop offset="50%" stop-color="#2F4A63"/>
+              <stop offset="100%" stop-color="#131B2B"/>
             </linearGradient>
           </defs>
           <path d="M32 4L56 14V31C56 45.8 45.7 56.8 32 60C18.3 56.8 8 45.8 8 31V14L32 4Z"
-                fill="rgba(15,118,110,0.12)" stroke="url(#pmGoldGrad)" stroke-width="2.3"/>
+                fill="rgba(207,234,224,0.65)" stroke="url(#pmGoldGrad)" stroke-width="2.3"/>
           <path d="M22 44V23L32 17L42 23V44" stroke="url(#pmGoldGrad)" stroke-width="2.1" stroke-linejoin="round"/>
-          <path d="M32 17V44" stroke="#0F5B57" stroke-width="1.6" stroke-opacity="0.85"/>
-          <path d="M16 44V29L22 26" stroke="#0D9488" stroke-width="1.6" stroke-opacity="0.9"/>
-          <path d="M48 44V29L42 26" stroke="#0D9488" stroke-width="1.6" stroke-opacity="0.9"/>
+          <path d="M32 17V44" stroke="#131B2B" stroke-width="1.6" stroke-opacity="0.85"/>
+          <path d="M16 44V29L22 26" stroke="#5B91A3" stroke-width="1.6" stroke-opacity="0.9"/>
+          <path d="M48 44V29L42 26" stroke="#5B91A3" stroke-width="1.6" stroke-opacity="0.9"/>
           <line x1="14" y1="44" x2="50" y2="44" stroke="url(#pmGoldGrad)" stroke-width="1.9"/>
-          <circle cx="32" cy="12" r="2.3" fill="#0F766E"/>
+          <circle cx="32" cy="12" r="2.3" fill="#2F4A63"/>
         </svg>
       </div>
       <div>
@@ -86,22 +86,22 @@ def render_3d_architectural_showcase_html(*, ambient: bool = False) -> str:
     Rendered on a clean crisp white architectural canvas. The authenticated workspace uses a
     faint, static version behind page content.
     """
-    opacity_val = "0.11" if ambient else "0.78"
+    opacity_val = "0.09" if ambient else "0.26"
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <style>
-  * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: 'Times New Roman', Times, serif; }}
+  * {{ box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; }}
   html, body {{
     width: 100vw;
     height: 100vh;
     overflow: hidden;
     background:
-      radial-gradient(ellipse 68% 60% at 32% 45%, rgba(15, 118, 110, 0.10) 0%, transparent 62%),
-      radial-gradient(ellipse 52% 48% at 78% 25%, rgba(20, 184, 166, 0.08) 0%, transparent 58%),
-      linear-gradient(180deg, #FFFFFF 0%, #F2FAF8 55%, #FFFFFF 100%);
+      radial-gradient(ellipse 64% 56% at 24% 30%, rgba(207, 234, 224, 0.55) 0%, transparent 65%),
+      radial-gradient(ellipse 52% 48% at 80% 72%, rgba(91, 145, 163, 0.22) 0%, transparent 60%),
+      linear-gradient(160deg, #F3F5F7 0%, #EBF2F5 52%, #F6FAF9 100%);
   }}
   canvas#pmBgCanvas {{
     width: 100vw;

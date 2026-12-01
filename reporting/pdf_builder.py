@@ -142,17 +142,18 @@ def build_pdf_report_bytes(
             @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: "Times New Roman", serif; font-size: 7.5pt; color: #090D16; }
         }
         body { font-family: "Times New Roman", "Nirmala UI", "Noto Sans", serif; font-size: 9.2pt; color: #111827; line-height: 1.45; }
-        .cover { border: 2px solid #B8860B; padding: 18px 20px; background: #FAF6EA; margin-bottom: 14px; }
-        .toc-box { border: 1px solid #D4AF37; padding: 10px 14px; margin: 10px 0 14px 0; background: #FFFFFF; }
-        h1 { color: #090D16; font-size: 18pt; border-bottom: 2.5px solid #B8860B; padding-bottom: 4px; margin-bottom: 4px; }
-        h2 { color: #090D16; font-size: 12pt; border-bottom: 1.5px solid #B8860B; padding-bottom: 3px; margin-top: 14px; }
-        h3 { color: #7C5C10; font-size: 10.5pt; margin-top: 10px; }
+        .cover { border: 2px solid #2F4A63; border-top: 5px solid #131B2B; padding: 18px 20px; background: #CFEAE0; margin-bottom: 14px; border-radius: 6px; }
+        .master-sec { border: 2px solid #2F4A63; border-left: 6px solid #131B2B; background: #F3F7FA; padding: 10px 14px; margin: 10px 0; }
+        .toc-box { border: 1px solid #5B91A3; padding: 10px 14px; margin: 10px 0 14px 0; background: #FFFFFF; }
+        h1 { color: #131B2B; font-size: 18pt; border-bottom: 2.5px solid #2F4A63; padding-bottom: 4px; margin-bottom: 4px; }
+        h2 { color: #131B2B; font-size: 12pt; border-bottom: 1.5px solid #5B91A3; padding-bottom: 3px; margin-top: 14px; }
+        h3 { color: #2F4A63; font-size: 10.5pt; margin-top: 10px; }
         table { width: 100%; border-spacing: 0; margin-top: 6px; margin-bottom: 10px; }
-        th { color: #090D16; background: #FAF6EA; border-top: 1.5px solid #B8860B; border-bottom: 2px solid #B8860B; text-align: left; padding: 5px 6px; font-size: 8.8pt; font-weight: bold; }
-        td { border-bottom: 1px solid #E5DEC9; padding: 5px 6px; vertical-align: top; font-size: 8.6pt; }
+        th { color: #131B2B; background: #CFEAE0; border-top: 1.5px solid #2F4A63; border-bottom: 2px solid #2F4A63; text-align: left; padding: 5px 6px; font-size: 8.8pt; font-weight: bold; }
+        td { border-bottom: 1px solid #C5D6DD; padding: 5px 6px; vertical-align: top; font-size: 8.6pt; }
         .green { color: #166534; font-weight: bold; }
-        .notice { background: #FAF6EA; border-left: 4px solid #B8860B; padding: 6px 10px; margin: 8px 0; color: #111827; }
-        .pagebox { border-left: 3px solid #B8860B; padding: 6px 10px; margin: 6px 0; font-size: 8.8pt; line-height: 1.55; }
+        .notice { background: #F4F8FA; border-left: 4px solid #5B91A3; padding: 6px 10px; margin: 8px 0; color: #131B2B; }
+        .pagebox { border-left: 3px solid #2F4A63; padding: 6px 10px; margin: 6px 0; font-size: 8.8pt; line-height: 1.55; }
         </style></head><body>"""
     ]
 
@@ -438,11 +439,73 @@ def build_pdf_report_bytes(
     else:
         parts.append(f"<p>{t_body('No human lawyer review entries have been recorded on this report version yet.')}</p>")
 
-    # Render Complete Canonical 15-Section Property Intelligence Report when provided
+    # Render Core 7-Section Optimised Dossier (featuring Section 7 Master Synthesis) + Full Details
+    opt_secs = (dossier or {}).get("sections_optimized") or []
+    if opt_secs:
+        parts.append("<h2>7-Section Master Intelligence &amp; Cross-Document Comparison Dossier</h2>")
+        for s_opt in opt_secs:
+            is_master = bool(s_opt.get("is_master_section"))
+            sec_hdr = f"Section {s_opt['section_number']}: {s_opt['title']}"
+            if is_master:
+                parts.append(f"<div class='master-sec'><h3>{_esc(sec_hdr)}</h3>")
+                if s_opt.get("master_highlight"):
+                    parts.append(f"<p><strong>{_esc(str(s_opt['master_highlight']).replace('**', ''))}</strong></p>")
+                parts.append(f"<p>{t_body(s_opt.get('summary', ''), all_protected)}</p></div>")
+            else:
+                parts.append(f"<h3>{_esc(sec_hdr)}</h3>")
+                parts.append(f"<p>{t_body(s_opt.get('summary', ''), all_protected)}</p>")
+            for tb in s_opt.get("tables") or []:
+                tb_rows = tb.get("rows") or []
+                if not tb_rows or not isinstance(tb_rows[0], dict):
+                    continue
+                tb_title = str(tb.get("title", ""))
+                if tb_title:
+                    parts.append(f"<p><strong>{_esc(tb_title)}</strong></p>")
+                cols = list(tb_rows[0].keys())[:8]
+                parts.append("<table><tr>" + "".join(f"<th>{_esc(c)}</th>" for c in cols) + "</tr>")
+                for row in tb_rows[:50]:
+                    parts.append("<tr>" + "".join(f"<td>{t_body(str(row.get(c, ''))[:320], all_protected)}</td>" for c in cols) + "</tr>")
+                parts.append("</table>")
+
+    # Statutory Closing Costs, Stamp Duty & Tax Outflow Schedule
+    sc_pdf = (dossier or {}).get("statutory_costs") or {}
+    if float(sc_pdf.get("consideration_inr", 0.0) or 0.0) > 0:
+        parts.append("<h2>Statutory Stamp Duty, Registration Fee &amp; Sec. 194-IA TDS Schedule</h2>")
+        parts.append("<table><tr><th>Statutory Component</th><th>Amount</th><th>Rate / Provision</th></tr>")
+        parts.append(f"<tr><td>Declared Consideration</td><td>Rs. {float(sc_pdf.get('consideration_inr', 0.0)):,.0f}</td><td>Sec. 54 Transfer of Property Act</td></tr>")
+        parts.append(f"<tr><td>Stamp Duty Estimate</td><td>Rs. {float(sc_pdf.get('stamp_duty_inr', 0.0)):,.0f}</td><td>{_esc(str(sc_pdf.get('stamp_duty_rate_label', 'State Rate')))}</td></tr>")
+        parts.append(f"<tr><td>Registration Fee</td><td>Rs. {float(sc_pdf.get('registration_fee_inr', 0.0)):,.0f}</td><td>Registration Act</td></tr>")
+        parts.append(f"<tr><td>Total Govt Closing Outflow</td><td><strong>Rs. {float(sc_pdf.get('estimated_total_govt_outflow_inr', 0.0)):,.0f}</strong></td><td>Combined Statutory Outflow</td></tr>")
+        if sc_pdf.get("tds_applicable"):
+            parts.append(f"<tr><td>Sec. 194-IA 1% TDS</td><td>Rs. {float(sc_pdf.get('tds_194ia_inr', 0.0)):,.0f}</td><td>Challan Form 26QB Mandatory (&gt;= Rs. 50L)</td></tr>")
+        parts.append("</table>")
+
+    # Verbatim Evidence Traceability Register
+    ev_recs = (dossier or {}).get("evidence_records") or []
+    if ev_recs:
+        parts.append("<h2>Source-Linked Verbatim Evidence Register</h2>")
+        parts.append("<table><tr><th>Evidence ID</th><th>Document &amp; Page</th><th>Entity / Event</th><th>Verbatim Source Passage</th><th>Verification Status</th></tr>")
+        for ev in ev_recs[:60]:
+            parts.append(
+                f"<tr><td><code>{_esc(str(ev.get('evidence_id', '-')))}</code></td>"
+                f"<td>{_esc(str(ev.get('source_document', '-')))} (p.{_esc(str(ev.get('page_number', 1)))})</td>"
+                f"<td>{_esc(str(ev.get('related_entity', '-')))}</td>"
+                f"<td>{t_body(str(ev.get('exact_passage', '-'))[:260], all_protected)}</td>"
+                f"<td>{_esc(str(ev.get('verification_status', '-')))}</td></tr>"
+            )
+        parts.append("</table>")
+
+    # Formal Seller Legal Requisition Draft
+    req_txt = (dossier or {}).get("legal_requisition_text") or ""
+    if req_txt.strip():
+        parts.append("<h2>Buyer Legal Requisition Notice Draft (For Advocate Review)</h2>")
+        parts.append("<div class='pagebox'>" + "<br/>".join(_esc(ln) for ln in req_txt.splitlines()[:60]) + "</div>")
+
+    # Render Complete Canonical 15-Section Property Intelligence Appendix when provided
     canonical_secs = (dossier or {}).get("sections_15") or (dossier or {}).get("sections") or (dossier or {}).get("sections_10") or []
     if canonical_secs:
         keep_nums = set(selected_sections) if selected_sections else {s["section_number"] for s in canonical_secs}
-        parts.append("<h2>Complete 15-Section Property Intelligence &amp; Decision Report</h2>")
+        parts.append("<h2>Complete 15-Section Reference Appendix</h2>")
         for sec in canonical_secs:
             if sec["section_number"] not in keep_nums:
                 continue
@@ -454,10 +517,10 @@ def build_pdf_report_bytes(
                 parts.append(f"<div class='notice'><strong>Verification Alerts:</strong> {t_body('; '.join(sec['warnings']), all_protected)}</div>")
             t_rows = sec.get("table_rows") or []
             if t_rows and isinstance(t_rows[0], dict):
-                hdrs = list(t_rows[0].keys())[:7]
+                hdrs = list(t_rows[0].keys())[:8]
                 parts.append("<table><tr>" + "".join(f"<th>{_esc(h)}</th>" for h in hdrs) + "</tr>")
-                for row in t_rows[:40]:
-                    parts.append("<tr>" + "".join(f"<td>{t_body(str(row.get(h, ''))[:160], all_protected)}</td>" for h in hdrs) + "</tr>")
+                for row in t_rows[:45]:
+                    parts.append("<tr>" + "".join(f"<td>{t_body(str(row.get(h, ''))[:280], all_protected)}</td>" for h in hdrs) + "</tr>")
                 parts.append("</table>")
 
     # 7. Full Reflowed & Translated Document Text (Page by Page)

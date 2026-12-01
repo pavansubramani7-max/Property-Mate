@@ -155,6 +155,8 @@ def test_contextual_nlp_learning_tooltips_honest_and_accessible() -> None:
 
 def test_optimized_analysis_sections_deduplicated_and_table_driven() -> None:
     from reporting.dossier_builder import build_10_section_investigation_report
+    from reporting.intelligence_report_engine import export_report_html
+    from reporting.report_generator import generate_pdf_report
 
     sid = "test_opt_sections"
     pdf_bytes = build_sample_sale_deed_pdf()
@@ -167,25 +169,36 @@ def test_optimized_analysis_sections_deduplicated_and_table_driven() -> None:
     try:
         assert errs == []
         dossier = build_10_section_investigation_report(session_res)
-        # Backend schema preserved while UI view focuses on cross-comparisons & uploaded files without missing-doc validation
+        # Always 7 clean sections with Section 7 as strongest Master Legal Intelligence Verdict
         assert len(dossier["sections_15"]) == 15
         assert len(dossier["sections_10"]) == 10
         opt = dossier["sections_optimized"]
-        assert 3 <= len(opt) <= 6
-        assert [s["section_number"] for s in opt] == list(range(1, len(opt) + 1))
+        assert len(opt) == 7
+        assert [s["section_number"] for s in opt] == [1, 2, 3, 4, 5, 6, 7]
 
         titles = [s["title"] for s in opt]
         assert len(titles) == len(set(titles))
         assert titles[0] == "Cross-Document Comparisons & Consistency"
-        assert "Ownership Details, Parties & Chronology" in titles
-        assert "Property Identification, Survey & Boundaries" in titles
+        assert titles[6] == "Master Legal Intelligence, Risk Matrix & Decision Verdict"
+        assert opt[6]["is_master_section"] is True
+        assert len(opt[6]["tables"]) == 2
         assert "Missing Information & Verification Checklist" not in titles
 
-        # Top verdict hero box must be removed from analysis_report.py
-        rep_src = (Path(__file__).resolve().parent.parent / "app_pages" / "analysis_report.py").read_text(encoding="utf-8")
+        # Top verdict hero box & clumsy login privacy checkbox must be removed
+        root = Path(__file__).resolve().parent.parent
+        rep_src = (root / "app_pages" / "analysis_report.py").read_text(encoding="utf-8")
+        app_src = (root / "app.py").read_text(encoding="utf-8")
         assert "pm-report-hero" not in rep_src
+        assert "login_privacy_ack" not in app_src
+        assert "render_privacy_shield_banner_html" not in app_src
 
-        # Every table row inside Cross-Document Comparisons has standardized Status labels (no Missing nagging)
+        # Enriched HTML and PDF exports include Section 7 Master Dossier & Evidence Register
+        html_out = export_report_html(dossier).decode("utf-8")
+        assert "7-SECTION MASTER INTELLIGENCE REPORT" in html_out
+        assert "Master Legal Intelligence, Risk Matrix &amp; Decision Verdict" in html_out
+        pdf_out = generate_pdf_report(session_res, dossier=dossier)
+        assert pdf_out[:4] == b"%PDF" and len(pdf_out) > 8000
+
         sec_cons = opt[0]
         for tb in sec_cons["tables"]:
             for row in tb["rows"]:

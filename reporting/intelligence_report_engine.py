@@ -553,50 +553,86 @@ def export_report_html(report: Dict[str, Any]) -> bytes:
     """Render a clean White & Alabaster standalone readable HTML Canonical 10-Section Report."""
     esc = lambda v: html.escape(str(v or NOT_AVAILABLE))
 
+    opt_secs = report.get("sections_optimized") or []
     canonical_secs = report.get("sections_15") or report.get("sections") or report.get("sections_10")
-    if canonical_secs:
+    if opt_secs or canonical_secs:
         inv_id = esc(report.get("investigation_id") or report.get("report_id", "REPORT"))
         outcome = esc(report.get("dossier_outcome", ""))
         suit = report.get("suitability") or {}
         rec = esc(suit.get("recommendation", "PROCEED WITH CAUTION"))
         docs_cnt = len(report.get("forensic_docs") or report.get("documents") or [])
         sec_blocks = []
-        for s in canonical_secs:
-            kps = "".join(f"<li>{esc(kp)}</li>" for kp in s.get("key_points", []) if kp)
-            warns = "".join(f"<p style='color:#991B1B;font-weight:bold;'>Alert: {esc(w)}</p>" for w in s.get("warnings", []) if w)
-            t_rows = s.get("table_rows") or []
+        for s_o in opt_secs:
+            cls_master = " master-card" if s_o.get("is_master_section") else ""
+            hl = f"<div class='master-hl'>{esc(str(s_o['master_highlight']).replace('**', ''))}</div>" if s_o.get("master_highlight") else ""
             tbl_html = ""
-            if t_rows and isinstance(t_rows[0], dict):
-                cols = list(t_rows[0].keys())
-                th = "".join(f"<th>{esc(c)}</th>" for c in cols)
-                trs = "".join("<tr>" + "".join(f"<td>{esc(r.get(c, ''))}</td>" for c in cols) + "</tr>" for r in t_rows)
-                tbl_html = f"<table><thead><tr>{th}</tr></thead><tbody>{trs}</tbody></table>"
+            for tb in s_o.get("tables") or []:
+                t_rows = tb.get("rows") or []
+                if t_rows and isinstance(t_rows[0], dict):
+                    cols = list(t_rows[0].keys())
+                    th = "".join(f"<th>{esc(c)}</th>" for c in cols)
+                    trs = "".join("<tr>" + "".join(f"<td>{esc(r.get(c, ''))}</td>" for c in cols) + "</tr>" for r in t_rows)
+                    tb_hdr = f"<h3>{esc(tb.get('title', ''))}</h3>" if tb.get("title") else ""
+                    tbl_html += f"{tb_hdr}<div class='tbl-wrap'><table><thead><tr>{th}</tr></thead><tbody>{trs}</tbody></table></div>"
             sec_blocks.append(
-                f"<section><h2>{esc(s['title'])}</h2><p>{esc(s.get('summary', ''))}</p>"
-                f"{warns}{f'<ul>{kps}</ul>' if kps else ''}{tbl_html}</section>"
+                f"<section class='{cls_master}'><h2>{s_o['section_number']}. {esc(s_o['title'])}</h2>{hl}<p>{esc(s_o.get('summary', ''))}</p>{tbl_html}</section>"
             )
+
+        ev_recs = report.get("evidence_records") or []
+        if ev_recs:
+            th = "<th>Evidence ID</th><th>Document</th><th>Page</th><th>Entity / Event</th><th>Verbatim Passage</th><th>Status</th>"
+            trs = "".join(
+                f"<tr><td>{esc(ev.get('evidence_id'))}</td><td>{esc(ev.get('source_document'))}</td><td>{esc(ev.get('page_number'))}</td>"
+                f"<td>{esc(ev.get('related_entity'))}</td><td>{esc(ev.get('exact_passage'))}</td><td>{esc(ev.get('verification_status'))}</td></tr>"
+                for ev in ev_recs[:80]
+            )
+            sec_blocks.append(f"<section><h2>Verbatim Evidence Traceability Register</h2><div class='tbl-wrap'><table><thead><tr>{th}</tr></thead><tbody>{trs}</tbody></table></div></section>")
+
+        req_txt = report.get("legal_requisition_text") or ""
+        if req_txt.strip():
+            sec_blocks.append(f"<section><h2>Draft Legal Requisition Notice</h2><pre style='white-space:pre-wrap;font-family:inherit;'>{esc(req_txt)}</pre></section>")
+
+        if canonical_secs:
+            for s in canonical_secs:
+                kps = "".join(f"<li>{esc(kp)}</li>" for kp in s.get("key_points", []) if kp)
+                warns = "".join(f"<p style='color:#991B1B;font-weight:bold;'>Alert: {esc(w)}</p>" for w in s.get("warnings", []) if w)
+                t_rows = s.get("table_rows") or []
+                tbl_html = ""
+                if t_rows and isinstance(t_rows[0], dict):
+                    cols = list(t_rows[0].keys())
+                    th = "".join(f"<th>{esc(c)}</th>" for c in cols)
+                    trs = "".join("<tr>" + "".join(f"<td>{esc(r.get(c, ''))}</td>" for c in cols) + "</tr>" for r in t_rows)
+                    tbl_html = f"<div class='tbl-wrap'><table><thead><tr>{th}</tr></thead><tbody>{trs}</tbody></table></div>"
+                sec_blocks.append(
+                    f"<section><h2>{esc(s['title'])}</h2><p>{esc(s.get('summary', ''))}</p>"
+                    f"{warns}{f'<ul>{kps}</ul>' if kps else ''}{tbl_html}</section>"
+                )
+
         return f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Property-Mate 15-Section Intelligence Report — {inv_id}</title>
+<html><head><meta charset="utf-8"><title>Property-Mate 7-Section Master Intelligence Report — {inv_id}</title>
 <style>
-  body {{ font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; background:#F6FAF9; color:#16302E; max-width:1180px; margin:24px auto; padding:0 20px; line-height:1.65; font-size:16px; }}
-  h1, h2 {{ font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; color:#0F5B57; font-weight:600; border-bottom:2px solid #0F766E; padding-bottom:6px; }}
-  p, li {{ color:#16302E; font-weight:400; }}
-  strong {{ color:#16302E; font-weight:600; }}
-  .hero {{ background:#FFFFFF; border:1px solid #C9E0DC; border-left:5px solid #0F5B57; border-radius:12px; padding:18px 22px; margin-bottom:18px; }}
-  section {{ background:#FFFFFF; border:1px solid #C9E0DC; border-radius:12px; padding:18px 22px; margin:16px 0; }}
-  .tbl-wrap {{ width:100%; overflow:auto; max-height:460px; border:1px solid #C9E0DC; border-radius:8px; margin-top:10px; }}
-  table {{ width:100%; border-collapse:collapse; font-size:15px; font-family:'Inter', 'Segoe UI', system-ui, sans-serif; color:#16302E; }}
-  th, td {{ border:1px solid #E6F0EE; padding:9px 12px; text-align:left; vertical-align:top; color:#16302E; min-width:120px; }}
-  th {{ background:#E2F1EF; color:#0F5B57; font-weight:600; position:sticky; top:0; }}
-  tbody tr:nth-child(even) {{ background:#F6FAF9; }}
+  body {{ font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; background:#F3F5F7; color:#131B2B; max-width:1180px; margin:24px auto; padding:0 20px; line-height:1.65; font-size:16px; }}
+  h1, h2 {{ font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; color:#131B2B; font-weight:600; border-bottom:2px solid #5B91A3; padding-bottom:6px; }}
+  h3 {{ color:#2F4A63; margin:14px 0 6px 0; font-size:16px; }}
+  p, li {{ color:#131B2B; font-weight:400; }}
+  strong {{ color:#131B2B; font-weight:600; }}
+  .hero {{ background:#FFFFFF; border:1px solid #C5D6DD; border-left:5px solid #2F4A63; border-radius:12px; padding:18px 22px; margin-bottom:18px; }}
+  section {{ background:#FFFFFF; border:1px solid #C5D6DD; border-radius:12px; padding:18px 22px; margin:16px 0; }}
+  section.master-card {{ background:linear-gradient(180deg, #F4F8FA 0%, #FFFFFF 35%); border:2px solid #2F4A63; border-left:6px solid #131B2B; }}
+  .master-hl {{ background:#CFEAE0; border-left:4px solid #2F4A63; border-radius:8px; padding:10px 14px; font-weight:600; margin:10px 0; color:#131B2B; }}
+  .tbl-wrap {{ width:100%; overflow:auto; max-height:460px; border:1px solid #C5D6DD; border-radius:8px; margin-top:10px; }}
+  table {{ width:100%; border-collapse:collapse; font-size:14.5px; font-family:'Inter', 'Segoe UI', system-ui, sans-serif; color:#131B2B; }}
+  th, td {{ border:1px solid #E3EBEF; padding:9px 12px; text-align:left; vertical-align:top; color:#131B2B; min-width:120px; }}
+  th {{ background:#CFEAE0; color:#131B2B; font-weight:600; position:sticky; top:0; }}
+  tbody tr:nth-child(even) {{ background:#F8FAFC; }}
 </style></head><body>
 <div class="hero">
-  <h1>PROPERTY-MATE ENTERPRISE · 15-SECTION INTELLIGENCE REPORT ({inv_id})</h1>
-  <p><strong>Title Verification Status:</strong> {rec} · <strong>Documents Analysed:</strong> {docs_cnt}</p>
+  <h1>PROPERTY-MATE ENTERPRISE · 7-SECTION MASTER INTELLIGENCE REPORT ({inv_id})</h1>
+  <p><strong>Documents Analysed:</strong> {docs_cnt} · <strong>Master Assessment:</strong> {rec}</p>
   <p><strong>Outcome:</strong> {outcome}</p>
-  <p style="font-size:13px;color:#0F172A;font-weight:600;">Disclaimer: Documentary &amp; analytical screening report only — NOT a government title certificate or substitute for a qualified property advocate.</p>
+  <p style="font-size:13px;color:#2F4A63;font-weight:600;">Disclaimer: Documentary &amp; analytical screening report only — NOT a government title certificate or substitute for a qualified property advocate.</p>
 </div>
-{''.join(sec_blocks).replace('<table>', '<div class="tbl-wrap"><table>').replace('</table>', '</table></div>')}</body></html>""".encode("utf-8")
+{''.join(sec_blocks)}</body></html>""".encode("utf-8")
 
     ex = report["executive_summary"]
 
