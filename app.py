@@ -52,15 +52,16 @@ if current_user is None:
             margin: 0 auto !important;
             padding: 1.8rem 1.25rem 2.2rem 1.25rem !important;
           }
-          [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlockBorderWrapper"],
-          [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlockBorderWrapper"] > div {
+          [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlockBorderWrapper"]:has([data-baseweb="tab-list"]),
+          [data-testid="stMainBlockContainer"] [data-testid="stLayoutWrapper"]:has([data-baseweb="tab-list"]) > div,
+          [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] [data-testid="stTabs"]) {
             background: rgba(255, 255, 255, 0.96) !important;
             backdrop-filter: blur(20px) !important;
             -webkit-backdrop-filter: blur(20px) !important;
             border: 1px solid #C5D6DD !important;
             border-top: 4px solid #2F4A63 !important;
             border-radius: 18px !important;
-            padding: 1.35rem 1.45rem 1.5rem 1.45rem !important;
+            padding: 1.35rem 1.5rem 1.5rem 1.5rem !important;
             box-shadow: 0 22px 52px rgba(19, 27, 43, 0.12) !important;
             animation: pmPptCardFade 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both !important;
           }
@@ -219,11 +220,25 @@ if current_user is None:
                                 auth_status.update(label="Authentication declined", state="error")
                                 st.error(err, title="Authentication Declined", icon=":material/lock:")
 
+            with st.expander("Quick Demo Accounts & Instant Sign-In", expanded=False):
+                st.caption("Use an instant demo profile or create your own free account in **Request access**.")
+                st.markdown(
+                    "- **Customer:** `demo_user` / `User@PropertyMate1`\n"
+                    "- **Lawyer:** `lawyer_demo` / `Lawyer@PropertyMate1`\n"
+                    "- **Admin:** `admin` / `Admin@PropertyMate1`"
+                )
+                if st.button("Quick Sign in as Demo User", icon=":material/flash_on:", width="stretch", key="quick_demo_login_btn"):
+                    demo_u, _ = auth_service.authenticate("demo_user", "User@PropertyMate1")
+                    if demo_u is not None:
+                        record_login(st.session_state, demo_u)
+                        ws_repo.log_audit(demo_u.username, demo_u.role.value, "USER_LOGIN_DEMO")
+                        st.rerun()
+
         with auth_tab_reg:
-            st.caption("Enter your invite code for instant activation or request administrator approval.")
+            st.caption("Create your account for instant workspace access (no approval wait required).")
             with st.form("pm_register_form", border=False):
                 rg1, rg2 = st.columns(2)
-                reg_user = rg1.text_input("Username", key="reg_username", placeholder="Choose username")
+                reg_user = rg1.text_input("Username or Email", key="reg_username", placeholder="Enter username or email")
                 reg_name = rg2.text_input("Full name", key="reg_fullname", placeholder="Your full name")
                 rg3, rg4 = st.columns(2)
                 reg_org = rg3.text_input("Organisation", value="Personal", key="reg_org")
@@ -233,7 +248,7 @@ if current_user is None:
                     "Invite Code (optional)",
                     type="password",
                     key="reg_invite_code",
-                    placeholder="Leave blank if none",
+                    placeholder="Optional",
                 )
                 reg_pass = rg6.text_input(
                     "Password",
@@ -241,26 +256,20 @@ if current_user is None:
                     key="reg_password",
                     placeholder="8+ chars, Aa1",
                 )
-                if st.form_submit_button("Create Account", type="primary", icon=":material/person_add:", width="stretch"):
+                if st.form_submit_button("Create Account & Sign In", type="primary", icon=":material/person_add:", width="stretch"):
                     created, reg_err = auth_service.register_user(
                         reg_user,
                         reg_name,
                         reg_pass,
                         role=UserRole(reg_role),
                         organisation=reg_org,
-                        require_owner_permission=True,
+                        require_owner_permission=False,
                         access_code=reg_code,
                     )
-                    if created is not None and reg_err == "PENDING_OWNER_APPROVAL":
-                        ws_repo.log_audit(created.username, created.role.value, "USER_APPROVAL_REQUESTED")
-                        st.info(
-                            f"Request submitted for '{created.username}'. Pending administrator approval.",
-                            title="Pending Approval",
-                            icon=":material/verified_user:",
-                        )
-                    elif created is not None:
-                        ws_repo.log_audit(created.username, created.role.value, "USER_REGISTERED_WITH_CODE")
-                        st.success(f"Account '{created.username}' activated — sign in above.")
+                    if created is not None:
+                        ws_repo.log_audit(created.username, created.role.value, "USER_REGISTERED_ACTIVE")
+                        record_login(st.session_state, created)
+                        st.rerun()
                     else:
                         st.error(reg_err)
 
