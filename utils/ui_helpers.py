@@ -91,7 +91,7 @@ def safe_language_index(lang: str) -> int:
     return SUPPORTED_LANGUAGES.index(lang) if lang in SUPPORTED_LANGUAGES else 0
 
 
-@lru_cache(maxsize=2048)
+@lru_cache(maxsize=4096)
 def translate_for_ui(
     text: str,
     target_language: str,
@@ -210,6 +210,16 @@ def render_synchronized_document_viewer(
         st.info("No document loaded.")
         return None
 
+    doc_sig = "|".join(str(getattr(d, "doc_id", i)) for i, d in enumerate(docs))
+    sig_key = f"{key_prefix}_doc_sig"
+    sel_key = f"{key_prefix}_doc_sel"
+    if st.session_state.get(sig_key) != doc_sig:
+        st.session_state[sig_key] = doc_sig
+        st.session_state["pm_active_doc_index"] = 0
+        st.session_state["pm_active_page_num"] = 1
+        st.session_state[sel_key] = 0
+        clear_viewer_highlight()
+
     st.session_state.setdefault("pm_active_doc_index", 0)
     st.session_state.setdefault("pm_active_page_num", 1)
     active_doc_idx = min(max(0, int(st.session_state.get("pm_active_doc_index", 0))), len(docs) - 1)
@@ -218,19 +228,27 @@ def render_synchronized_document_viewer(
     with st.container(border=True):
         if len(docs) > 1:
             doc_names = [f"{i + 1}. {d.filename} ({d.selected_category})" for i, d in enumerate(docs)]
+            if st.session_state.get(sel_key) != active_doc_idx:
+                st.session_state[sel_key] = active_doc_idx
+
+            def _on_viewer_doc_change() -> None:
+                chosen = int(st.session_state.get(sel_key, 0) or 0)
+                st.session_state["pm_active_doc_index"] = min(max(0, chosen), len(docs) - 1)
+                st.session_state["pm_active_page_num"] = 1
+                clear_viewer_highlight()
+
             chosen_doc = st.selectbox(
                 "Original Document",
                 options=range(len(docs)),
                 format_func=lambda idx: doc_names[idx],
-                index=active_doc_idx,
-                key=f"{key_prefix}_doc_sel",
+                key=sel_key,
+                on_change=_on_viewer_doc_change,
             )
             if chosen_doc != active_doc_idx:
                 st.session_state.pm_active_doc_index = chosen_doc
                 st.session_state.pm_active_page_num = 1
                 clear_viewer_highlight()
-                doc = docs[chosen_doc]
-                active_doc_idx = chosen_doc
+                st.rerun()
 
         active_page_num = max(1, min(int(st.session_state.get("pm_active_page_num", 1)), max(1, doc.page_count)))
         st.session_state.pm_active_page_num = active_page_num

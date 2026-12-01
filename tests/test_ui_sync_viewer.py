@@ -227,3 +227,79 @@ def test_optimized_analysis_sections_deduplicated_and_table_driven() -> None:
         cleanup_session_temp_dir(sid)
 
 
+def test_multi_doc_switching_and_kannada_english_name_translation() -> None:
+    from nlp.translator import translate_table_rows, translate_text
+    from tests.fixtures.property_cases.case_builder import build_lakeview_enclave_bundle
+
+    # 1. Kannada name -> English & Hindi must NEVER stay stuck in Kannada script
+    kn_sample = "ಶ್ರೀ ಮಂಜುನಾಥ್ ಕೆ. ಎಸ್. ಬಿನ್ ರಾಮಚಂದ್ರಪ್ಪ, ಸರ್ವೆ ನಂ. 125/4, ಬೆಂಗಳೂರು"
+    en_prot, _ = translate_text(
+        kn_sample,
+        "English",
+        protect_identifiers=True,
+        protected_values=["ಮಂಜುನಾಥ್ ಕೆ. ಎಸ್.", "ರಾಮಚಂದ್ರಪ್ಪ"],
+        use_neural_translation=False,
+    )
+    assert "Manjunath" in en_prot and "Ramachandrappa" in en_prot
+    assert not any("\u0C80" <= ch <= "\u0CFF" for ch in en_prot)
+
+    hi_out, _ = translate_text(
+        kn_sample,
+        "हिन्दी (Hindi)",
+        protect_identifiers=False,
+        translate_numerals=True,
+        transliterate_remaining_latin=True,
+        use_neural_translation=False,
+    )
+    assert not any("\u0C80" <= ch <= "\u0CFF" for ch in hi_out)
+    assert "S/o" not in hi_out and "೧" not in hi_out
+
+    tbl_en = translate_table_rows(
+        [{"Owner": "ಶ್ರೀ ರಾಮಚಂದ್ರಪ್ಪ", "Survey": "125/4"}],
+        "English",
+        use_neural=False,
+    )
+    assert tbl_en[0]["Owner"] == "Sri Ramachandrappa"
+
+    # 2. Switching between 3 uploaded documents in Document Analysis updates metrics & viewer together
+    sid = "test_multi_doc_switch"
+    bundle = build_lakeview_enclave_bundle()[:3]
+    session_res, _, errs = run_verification_session(
+        session_id=sid,
+        owner_username="demo_user",
+        uploaded_items=bundle,
+        documents_related=True,
+    )
+    try:
+        assert not errs and len(session_res.documents) == 3
+        at = AppTest.from_file(APP_PATH, default_timeout=25).run()
+        assert not at.exception
+        at.text_input(key="login_username").set_value("demo_user")
+        at.text_input(key="login_password").set_value("User@PropertyMate1")
+        at.form_submit_button[0].click().run()
+        at.session_state["pm_verification_session"] = session_res
+        at.switch_page("app_pages/document_analysis.py").run()
+        assert not at.exception
+        assert at.session_state["pm_active_doc_index"] == 0
+        assert any(m.label == "Document type" and m.value == session_res.documents[0].selected_category for m in at.metric)
+
+        # Switch to Document 2 using Top Document Switcher
+        top_sel = [s for s in at.selectbox if s.key == "da_top_doc_sel"]
+        assert top_sel
+        top_sel[0].set_value(1).run()
+        assert not at.exception
+        assert at.session_state["pm_active_doc_index"] == 1
+        assert any(m.label == "Document type" and m.value == session_res.documents[1].selected_category for m in at.metric)
+
+        # Switch to Document 3 using Viewer Selectbox
+        vw_sel = [s for s in at.selectbox if s.key == "doc_viewer_doc_sel"]
+        assert vw_sel
+        vw_sel[0].set_value(2).run()
+        assert not at.exception
+        assert at.session_state["pm_active_doc_index"] == 2
+        assert any(m.label == "Document type" and m.value == session_res.documents[2].selected_category for m in at.metric)
+    finally:
+        cleanup_session_temp_dir(sid)
+
+
+

@@ -14,12 +14,14 @@ from legal_knowledge.terminology import detect_legal_terms_in_document
 from nlp.translator import SUPPORTED_LANGUAGES, evaluate_translation_quality, normalize_digits, translate_table_rows, translate_text
 from utils.chatbot_ui import render_property_mate_chatbot
 from utils.ui_helpers import (
+    clear_viewer_highlight,
     get_user_repository,
     nlp_tooltip_plain_text,
     pick_localized_text,
     render_excel_sheet_html,
     render_nlp_tooltip_html,
     render_synchronized_document_viewer,
+    safe_language_index,
     set_viewer_highlight,
     status_badge_markdown,
     translate_for_ui,
@@ -45,7 +47,6 @@ if session_res.owner_username != st.session_state.pm_user.username:
     st.stop()
 
 repo = get_user_repository()
-preferred_lang = st.session_state.get("pm_preferred_language", "English")
 low_conf_thresh = float(repo.get_setting("ocr_low_confidence_threshold", "70") or 70)
 
 st.title("Document analysis", icon=":material/document_scanner:")
@@ -57,8 +58,71 @@ if len(session_res.documents) > 1 and session_res.relationship_warning:
         icon=":material/warning:",
     )
 
+_da_doc_sig = "|".join(d.doc_id for d in session_res.documents)
+if st.session_state.get("_pm_da_doc_sig") != _da_doc_sig:
+    st.session_state["_pm_da_doc_sig"] = _da_doc_sig
+    st.session_state["pm_active_doc_index"] = 0
+    st.session_state["pm_active_page_num"] = 1
+    st.session_state["da_top_doc_sel"] = 0
+    st.session_state["doc_viewer_doc_sel"] = 0
+    clear_viewer_highlight()
+
 st.session_state.setdefault("pm_active_doc_index", 0)
 st.session_state.setdefault("pm_active_page_num", 1)
+active_doc_idx = min(max(0, int(st.session_state.get("pm_active_doc_index", 0))), len(session_res.documents) - 1)
+st.session_state["pm_active_doc_index"] = active_doc_idx
+
+# Top Active Document & Quick Translation Switcher (atomic sync across metrics, viewer & all 6 tabs)
+_top_c1, _top_c2 = st.columns([2.2, 1.15], vertical_alignment="bottom")
+with _top_c1:
+    if len(session_res.documents) > 1:
+        _top_doc_labels = [
+            f"{i + 1} of {len(session_res.documents)}: {d.filename} ({d.selected_category} · {d.primary_language})"
+            for i, d in enumerate(session_res.documents)
+        ]
+        if st.session_state.get("da_top_doc_sel") != active_doc_idx:
+            st.session_state["da_top_doc_sel"] = active_doc_idx
+
+        def _on_top_doc_change() -> None:
+            new_i = min(max(0, int(st.session_state.get("da_top_doc_sel", 0) or 0)), len(session_res.documents) - 1)
+            st.session_state["pm_active_doc_index"] = new_i
+            st.session_state["doc_viewer_doc_sel"] = new_i
+            st.session_state["pm_active_page_num"] = 1
+            clear_viewer_highlight()
+
+        st.selectbox(
+            f"Active Document ({len(session_res.documents)} uploaded)",
+            options=range(len(session_res.documents)),
+            format_func=lambda idx: _top_doc_labels[idx],
+            key="da_top_doc_sel",
+            on_change=_on_top_doc_change,
+        )
+    else:
+        _single = session_res.documents[0]
+        st.caption(f"Active Document: **{_single.filename}** ({_single.selected_category} · {_single.primary_language})")
+
+with _top_c2:
+    _cur_pref = st.session_state.get("pm_preferred_language", "English")
+    if st.session_state.get("da_display_lang") != _cur_pref:
+        st.session_state["da_display_lang"] = _cur_pref if _cur_pref in SUPPORTED_LANGUAGES else "English"
+
+    def _on_da_lang_change() -> None:
+        picked_l = st.session_state.get("da_display_lang", "English")
+        st.session_state["pm_preferred_language"] = picked_l
+        active_d = session_res.documents[min(max(0, int(st.session_state.get("pm_active_doc_index", 0))), len(session_res.documents) - 1)]
+        st.session_state[f"doc_full_tr_lang_{active_d.doc_id}"] = picked_l
+        st.session_state[f"_last_doc_tr_lang_{active_d.doc_id}"] = picked_l
+        st.session_state[f"doc_full_tr_nums_{active_d.doc_id}"] = True
+
+    st.selectbox(
+        "Display & Translate Language",
+        SUPPORTED_LANGUAGES,
+        index=safe_language_index(_cur_pref),
+        key="da_display_lang",
+        on_change=_on_da_lang_change,
+    )
+
+preferred_lang = st.session_state.get("pm_preferred_language", "English")
 active_doc_idx = min(max(0, int(st.session_state.get("pm_active_doc_index", 0))), len(session_res.documents) - 1)
 doc = session_res.documents[active_doc_idx]
 
@@ -143,7 +207,10 @@ with intel_col:
     tr_full = preferred_lang != "English"
     doc_has_indic = (doc.primary_language != "English") or any(
         any(0x0900 <= ord(ch) <= 0x0D7F for ch in (p.raw_text or ""))
-        for p in doc.pages[:3]
+        for p in doc.pages
+    ) or any(
+        any(0x0900 <= ord(ch) <= 0x0D7F for ch in (e.corrected_value or e.original_value or ""))
+        for e in doc.entities
     )
     need_content_tr = tr_full or doc_has_indic
 
@@ -452,7 +519,7 @@ with intel_col:
         if session_res.cross_document_findings:
             st.html(render_nlp_tooltip_html("cross_doc_verification", heading_html=f"<strong style='color:#131B2B;'>{_html.escape(_tl('Cross-Document Comparison Results'))}</strong>"))
             for idx_cf, cf in enumerate(session_res.cross_document_findings):
-                st.markdown(f"{status_badge_markdown(cf.status)} **{cf.identifier_type}:** {cf.summary}")
+                st.markdown(f"{status_badge_markdown(cf.status)} **{_tl(cf.identifier_type)}:** {_tl(cf.summary)}")
 
         if not doc.findings:
             st.success(_tl("Zero document-level discrepancy or missing-field flags detected."), icon=":material/check_circle:")
@@ -511,16 +578,21 @@ with intel_col:
                 st.markdown(f"- **Estimated Stamp + Reg Fee:** Rs. {doc_costs['estimated_total_govt_outflow_inr']:,.0f}")
 
     # -----------------------------------------------------------------
-    # TAB 5: TRANSLATION (Preserved Full Page Translation)
+    # TAB 5: TRANSLATION (Fast Cached Complete Multi-Language Translation)
     # -----------------------------------------------------------------
     with tab_translate:
         st.html(render_nlp_tooltip_html("multilingual_translation", heading_html=f"<span style='font-size:1.2rem;font-weight:600;color:#131B2B;'>{_html.escape(_tl('Full Translated Document Text'))}</span>"))
-        tr_c1, tr_c2 = st.columns([1.4, 1.2], vertical_alignment="bottom")
+        tr_c1, tr_c2, tr_c3 = st.columns([1.3, 1.25, 0.95], vertical_alignment="bottom")
+        doc_lang_key = f"doc_full_tr_lang_{doc.doc_id}"
+        pref_sync_key = f"_pref_sync_tr_{doc.doc_id}"
+        if st.session_state.get(pref_sync_key) != preferred_lang:
+            st.session_state[pref_sync_key] = preferred_lang
+            st.session_state[doc_lang_key] = preferred_lang
         doc_tr_lang = tr_c1.selectbox(
             _tl("Translate document into"),
             SUPPORTED_LANGUAGES,
-            index=SUPPORTED_LANGUAGES.index(preferred_lang) if preferred_lang in SUPPORTED_LANGUAGES else 0,
-            key=f"doc_full_tr_lang_{doc.doc_id}",
+            index=safe_language_index(st.session_state.get(doc_lang_key, preferred_lang)),
+            key=doc_lang_key,
         )
         last_tr_key = f"_last_doc_tr_lang_{doc.doc_id}"
         nums_key = f"doc_full_tr_nums_{doc.doc_id}"
@@ -529,21 +601,33 @@ with intel_col:
             st.session_state[last_tr_key] = doc_tr_lang
             st.session_state[nums_key] = default_tr_all
         doc_tr_all = tr_c2.checkbox(_tl("Translate everything (names, dates, numerals)"), key=nums_key)
+        active_pg_only = tr_c3.checkbox(
+            _tl("Current page only"),
+            value=(len(doc.pages) > 6),
+            key=f"doc_tr_cur_pg_{doc.doc_id}",
+        )
         prot_list = [e.corrected_value or e.original_value for e in doc.entities] + [s.normalized_number for s in doc.survey_numbers]
-        for pg in doc.pages:
+        tr_cache = st.session_state.setdefault("_pm_page_tr_cache", {})
+        pages_to_render = [doc.pages[active_page_num - 1]] if active_pg_only else doc.pages
+        for pg in pages_to_render:
             raw_pg = (pg.raw_text or "").strip()
             if not raw_pg:
                 continue
-            tr_pg, _ = translate_text(
-                raw_pg,
-                target_language=doc_tr_lang,
-                protect_identifiers=not doc_tr_all,
-                translate_numerals=doc_tr_all,
-                protected_values=prot_list if not doc_tr_all else None,
-                use_neural_translation=True,
-                transliterate_remaining_latin=doc_tr_all,
-            )
-            q_pg = evaluate_translation_quality(raw_pg, tr_pg, doc_tr_lang, protect_identifiers=not doc_tr_all)
+            c_key = (doc.doc_id, pg.page_number, doc_tr_lang, bool(doc_tr_all), hash(raw_pg))
+            if c_key in tr_cache:
+                tr_pg, q_pg = tr_cache[c_key]
+            else:
+                tr_pg, _ = translate_text(
+                    raw_pg,
+                    target_language=doc_tr_lang,
+                    protect_identifiers=not doc_tr_all,
+                    translate_numerals=doc_tr_all,
+                    protected_values=prot_list if not doc_tr_all else None,
+                    use_neural_translation=True,
+                    transliterate_remaining_latin=doc_tr_all,
+                )
+                q_pg = evaluate_translation_quality(raw_pg, tr_pg, doc_tr_lang, protect_identifiers=not doc_tr_all)
+                tr_cache[c_key] = (tr_pg, q_pg)
             verif_lbl = _tl("Verified Script Output") if q_pg.get("passed_99_threshold") else _tl("Translated Output")
             with st.container(border=True):
                 st.markdown(f"**{_tl('Page')} {pg.page_number} — {doc_tr_lang}** · :green-badge[{verif_lbl}]")

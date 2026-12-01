@@ -13,6 +13,8 @@ Supports:
 from __future__ import annotations
 
 import re
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from typing import Dict, List, Tuple
@@ -822,6 +824,13 @@ _EXTRA_EVENT_AND_UI_PHRASES: Dict[str, Dict[str, str]] = {
     "Verified": {"kn": "ದೃಢೀಕರಿಸಲಾಗಿದೆ", "hi": "सत्यापित", "ta": "சரிபார்க்கப்பட்டது", "te": "ధృవీకరించబడింది", "ml": "സാക്ഷ്യപ്പെടുത്തിയത്"},
     "Requires professional review": {"kn": "ವೃತ್ತಿಪರ ಪರಿಶೀಲನೆ ಅಗತ್ಯ", "hi": "पेशेवर समीक्षा आवश्यक", "ta": "வல்லுநர் ஆய்வு தேவை", "te": "నిపుణుల సమీక్ష అవసరం", "ml": "വിദഗ്ദ്ധ പരിശോധന ആവശ്യമാണ്"},
     "Missing": {"kn": "ಲಭ್ಯವಿಲ್ಲ", "hi": "अनुपलब्ध", "ta": "காணப்படவில்லை", "te": "లభ్యం కాలేదు", "ml": "ലഭ്യമല്ല"},
+    "S/o": {"kn": "ಬಿನ್", "hi": "पुत्र", "ta": "த/பெ", "te": "తండ్రి", "ml": "മകൻ"},
+    "W/o": {"kn": "ಕೋಂ", "hi": "पत्नी", "ta": "க/பெ", "te": "భార్య", "ml": "ഭാര്യ"},
+    "D/o": {"kn": "ಪುತ್ರಿ", "hi": "पुत्री", "ta": "த/பெ", "te": "కుమార్తె", "ml": "മകൾ"},
+    "R/o": {"kn": "ವಾಸಿ", "hi": "निवासी", "ta": "வசிப்பிடம்", "te": "నివాసి", "ml": "താമസിക്കുന്ന"},
+    "Sy. No.": {"kn": "ಸ.ನಂ.", "hi": "सर्वे सं.", "ta": "சர்வே எண்", "te": "సర్వే నం.", "ml": "സർവേ നം."},
+    "Survey No.": {"kn": "ಸರ್ವೆ ನಂ.", "hi": "सर्वे सं.", "ta": "சர்வே எண்", "te": "సర్వే నం.", "ml": "സർവേ നം."},
+    "Sl. No.": {"kn": "ಕ್ರ.ಸಂ.", "hi": "क्र.सं.", "ta": "வ.எண்", "te": "వ.సం.", "ml": "ക്രമ നം."},
     "Zero discrepancy flags detected on this document.": {
         "kn": "ಈ ದಾಖಲೆಯಲ್ಲಿ ಯಾವುದೇ ವ್ಯತ್ಯಾಸದ ಎಚ್ಚರಿಕೆಗಳು ಕಂಡುಬಂದಿಲ್ಲ.",
         "hi": "इस दस्तावेज़ में कोई विसंगति चेतावनी नहीं मिली।",
@@ -963,24 +972,20 @@ _EXTRA_INDIC_TO_ENGLISH: Dict[str, str] = {
     "ಆಧಾರ್ ಸಂಖ್ಯೆ": "Aadhaar No.",
     "ಪ್ಯಾನ್": "PAN",
     "ಕೋಂ": "W/o",
+    "ಬಿನ್": "S/o",
+    "ತಂದೆ": "Father",
+    "ತಾಯಿ": "Mother",
+    "ಪತ್ನಿ": "W/o",
+    "ಮಗ": "S/o",
+    "ಮಗಳು": "D/o",
+    "ಹಾಲಿ": "Present",
+    "ಮಾಜಿ": "Former",
     "ದಿವಂಗತ": "Late",
-    "ನಾರಾಯಣಮೂರ್ತಿ": "Narayana Murthy",
-    "ನಾರಾಯಣ ಮೂರ್ತಿ": "Narayana Murthy",
-    "ಮೂರ್ತಿ": "Murthy",
-    "ಸೀತಾರಾಮಯ್ಯ": "Seetharamaiah",
-    "ರೇವತಿ": "Revathi",
-    "ವೆಂಕಟೇಶ್": "Venkatesh",
-    "ರಾಮಚಂದ್ರಪ್ಪ": "Ramachandrappa",
-    "ಜಗದೀಶ್": "Jagadish",
-    "ಸುಮತಿ ದೇವಿ": "Sumathi Devi",
-    "ಮಂಜುನಾಥ್": "Manjunath",
-    "ಲಕ್ಷ್ಮೀ": "Lakshmi",
-    "ಲಕ್ಷ್ಮಿ": "Lakshmi",
-    "ಸತೀಶ್": "Satish",
-    "ದೇಶಪಾಂಡೆ": "Deshpande",
-    "ಕುಲಕರ್ಣಿ": "Kulkarni",
-    "ಪ್ರಕಾಶ್": "Prakash",
-    "ವೀಣಾ": "Veena",
+    "ಕುಮಾರಿ": "Kumari",
+    "ಸ.ನಂ.": "Sy. No.",
+    "ಸರ್ವೆ ನಂ.": "Survey No.",
+    "ಕ್ರ.ಸಂ.": "Sl. No.",
+    "ಬಡಾವಣೆ": "Layout",
     "ಮಲ್ಲಸಂದ್ರ ಅಗ್ರಹಾರ": "Mallasandra Agrahara",
     "ಮಲ್ಲಸಂದ್ರ": "Mallasandra",
     "ಅಗ್ರಹಾರ": "Agrahara",
@@ -1008,7 +1013,6 @@ _EXTRA_INDIC_TO_ENGLISH: Dict[str, str] = {
     "ಮೇ": "May",
     "ಜೂನ್": "June",
     "ಜುಲೈ": "July",
-    "ಕ್ರ.ಸಂ.": "Sl. No.",
     "ಸಹಿ": "Signature",
     "ಆಸ್ತಿ ತೆರಿಗೆ": "property tax receipt",
     "ಬಾಡಿಗೆ ಕರಾರು": "rental agreement",
@@ -1029,8 +1033,6 @@ _EXTRA_INDIC_TO_ENGLISH: Dict[str, str] = {
     "ನಂ.": "No.",
     "ವಿಳಾಸ": "address",
     "ಹೆಸರು": "name",
-    "ತಂದೆ": "father",
-    "ಗಂಡ": "husband",
     "ವಾಸಿ": "resident of",
     "ಕ್ಷೇತ್ರ": "area",
     "ಮೌಲ್ಯ": "value",
@@ -1040,8 +1042,6 @@ _EXTRA_INDIC_TO_ENGLISH: Dict[str, str] = {
     "ಬೆಂಗಳೂರು": "Bengaluru",
     "ಮೈಸೂರು": "Mysuru",
     "ಕರ್ನಾಟಕ": "Karnataka",
-    "ಶ್ರೀ": "Sri",
-    "ಶ್ರೀಮತಿ": "Smt.",
     "ರೂಪಾಯಿ": "Rs.",
     "ರೂ.": "Rs.",
     # Hindi variants
@@ -1069,8 +1069,52 @@ _EXTRA_INDIC_TO_ENGLISH: Dict[str, str] = {
     "കുടിക്കട സർട്ടിഫിക്കറ്റ്": "Encumbrance Certificate",
     "രൂ.": "Rs.",
 }
+_PROPER_NAME_INDIC_TO_ENGLISH: Dict[str, str] = {
+    "ಶ್ರೀ": "Sri",
+    "ಶ್ರೀಮತಿ": "Smt.",
+    "ನಾರಾಯಣಮೂರ್ತಿ": "Narayana Murthy",
+    "ನಾರಾಯಣ ಮೂರ್ತಿ": "Narayana Murthy",
+    "ಮೂರ್ತಿ": "Murthy",
+    "ಸೀತಾರಾಮಯ್ಯ": "Seetharamaiah",
+    "ರೇವತಿ": "Revathi",
+    "ವೆಂಕಟೇಶ್": "Venkatesh",
+    "ರಾಮಚಂದ್ರಪ್ಪ": "Ramachandrappa",
+    "ಜಗದೀಶ್": "Jagadish",
+    "ಸುಮತಿ ದೇವಿ": "Sumathi Devi",
+    "ಮಂಜುನಾಥ್": "Manjunath",
+    "ಮಂಜುನಾಥ": "Manjunath",
+    "ಲಕ್ಷ್ಮೀ": "Lakshmi",
+    "ಲಕ್ಷ್ಮಿ": "Lakshmi",
+    "ಲಕ್ಷ್ಮಣಯ್ಯ": "Lakshmanaiah",
+    "ಲಕ್ಷ್ಮಮ್ಮ": "Lakshmamma",
+    "ಸತೀಶ್": "Satish",
+    "ದೇಶಪಾಂಡೆ": "Deshpande",
+    "ಕುಲಕರ್ಣಿ": "Kulkarni",
+    "ಪ್ರಕಾಶ್": "Prakash",
+    "ವೀಣಾ": "Veena",
+    "ರಾಮಯ್ಯ": "Ramaiah",
+    "ರಾಮಣ್ಣ": "Ramanna",
+    "ಕೃಷ್ಣಪ್ಪ": "Krishnappa",
+    "ಕೃಷ್ಣಮೂರ್ತಿ": "Krishnamurthy",
+    "ಸಿದ್ದಪ್ಪ": "Siddappa",
+    "ಸಿದ್ದರಾಮಯ್ಯ": "Siddaramaiah",
+    "ಮಹೇಶ್": "Mahesh",
+    "ಸುರೇಶ್": "Suresh",
+    "ರಮೇಶ್": "Ramesh",
+    "ನಾಗರಾಜ್": "Nagaraj",
+    "ಗಣೇಶ್": "Ganesh",
+    "ಶಿವಕುಮಾರ್": "Shivakumar",
+    "ಬಸವರಾಜ್": "Basavaraj",
+    "ಗೌಡ": "Gowda",
+    "ಶೆಟ್ಟಿ": "Shetty",
+    "ರಾವ್": "Rao",
+    "ಶರ್ಮ": "Sharma",
+}
 for _k, _v in _EXTRA_INDIC_TO_ENGLISH.items():
     _INDIC_TO_ENGLISH[_k] = _v
+for _pk, _pv in _PROPER_NAME_INDIC_TO_ENGLISH.items():
+    _INDIC_TO_ENGLISH.setdefault(_pk, _pv)
+_PROPER_NAME_INDIC_KEYS = frozenset(_PROPER_NAME_INDIC_TO_ENGLISH.keys())
 
 _INDIC_BLOCK_RANGES: Tuple[Tuple[str, int, int], ...] = (
     ("hi", 0x0900, 0x097F),
@@ -1160,14 +1204,22 @@ def _map_indic_initials_to_english(text: str) -> str:
 
 def _indic_word_to_latin(word: str) -> str:
     """Convert any Kannada/Hindi/Tamil/Telugu/Malayalam word to natural phonetic English."""
-    if word in _INDIC_INITIAL_TO_LATIN:
-        return _INDIC_INITIAL_TO_LATIN[word]
+    cleaned = word.replace("\u200c", "").replace("\u200d", "")
+    if not cleaned:
+        return ""
+    if cleaned in _INDIC_INITIAL_TO_LATIN:
+        return _INDIC_INITIAL_TO_LATIN[cleaned]
+    if cleaned in _PROPER_NAME_INDIC_TO_ENGLISH:
+        return _PROPER_NAME_INDIC_TO_ENGLISH[cleaned]
     out: List[str] = []
-    n = len(word)
+    n = len(cleaned)
     i = 0
     while i < n:
-        ch = word[i]
+        ch = cleaned[i]
         cp = ord(ch)
+        if cp in (0x0CD5, 0x0CD6):
+            i += 1
+            continue
         if cp in _CHILLU_REL:
             out.append(_REL_LATIN_CONS.get(_CHILLU_REL[cp], ""))
             i += 1
@@ -1191,7 +1243,12 @@ def _indic_word_to_latin(word: str) -> str:
             i += 1
             continue
         if rel in (0x01, 0x02):
-            out.append("n")
+            nxt_c_rel = None
+            if i + 1 < n:
+                ns = _detect_char_script(cleaned[i + 1])
+                if ns:
+                    nxt_c_rel = ord(cleaned[i + 1]) - _SCRIPT_OFFSETS[ns]
+            out.append("m" if (i + 1 == n or (nxt_c_rel is not None and 0x2A <= nxt_c_rel <= 0x2E)) else "n")
             i += 1
             continue
         if rel == 0x03:
@@ -1202,14 +1259,18 @@ def _indic_word_to_latin(word: str) -> str:
             out.append(_REL_LATIN_CONS[rel])
             nxt_rel = None
             if i + 1 < n:
-                nxt_src = _detect_char_script(word[i + 1])
+                nxt_src = _detect_char_script(cleaned[i + 1])
                 if nxt_src:
-                    nxt_rel = ord(word[i + 1]) - _SCRIPT_OFFSETS[nxt_src]
+                    nxt_rel = ord(cleaned[i + 1]) - _SCRIPT_OFFSETS[nxt_src]
             if nxt_rel == 0x4D:  # virama/halant suppresses inherent 'a'
                 i += 2
             elif nxt_rel in _REL_LATIN_MATRAS:
-                out.append(_REL_LATIN_MATRAS[nxt_rel])
-                i += 2
+                if nxt_rel == 0x46 and i + 2 < n and ord(cleaned[i + 2]) == 0x0CD6:
+                    out.append("ai")
+                    i += 3
+                else:
+                    out.append(_REL_LATIN_MATRAS[nxt_rel])
+                    i += 2
             else:
                 out.append("a")
                 i += 1
@@ -1346,24 +1407,41 @@ def _alpha_token(prefix: str, idx: int) -> str:
     return f"{prefix}{letters}ZZ"
 
 
-@lru_cache(maxsize=1024)
+_NEURAL_LOCK = threading.Lock()
+_NEURAL_DOWN_UNTIL: float = 0.0
+_NEURAL_HTTP_SESSION = None
+
+
+def _get_neural_session():
+    global _NEURAL_HTTP_SESSION
+    if _NEURAL_HTTP_SESSION is None:
+        import requests
+        sess = requests.Session()
+        sess.headers.update({"User-Agent": "Mozilla/5.0"})
+        _NEURAL_HTTP_SESSION = sess
+    return _NEURAL_HTTP_SESSION
+
+
+@lru_cache(maxsize=4096)
 def _neural_translate_chunk(chunk: str, target_code: str, source_code: str = "auto") -> str | None:
-    """Fast external sentence translation via Google /m with gtx JSON fallback and strict 4s timeout."""
+    """Fast pooled external translation with 1.6s timeout & 45s offline circuit breaker."""
+    global _NEURAL_DOWN_UNTIL
     q_txt = chunk.strip()
     if not q_txt:
+        return None
+    if time.monotonic() < _NEURAL_DOWN_UNTIL:
         return None
     if target_code == "en":
         q_txt = _map_indic_initials_to_english(q_txt)
     try:
-        import requests
         from bs4 import BeautifulSoup
         from deep_translator.constants import BASE_URLS  # type: ignore
 
-        resp = requests.get(
+        sess = _get_neural_session()
+        resp = sess.get(
             BASE_URLS.get("GOOGLE_TRANSLATE", "https://translate.google.com/m"),
             params={"tl": target_code, "sl": source_code, "q": q_txt},
-            timeout=4,
-            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=1.6,
         )
         if resp.status_code == 200:
             soup = BeautifulSoup(resp.text, "html.parser")
@@ -1374,13 +1452,11 @@ def _neural_translate_chunk(chunk: str, target_code: str, source_code: str = "au
     except Exception:
         pass
     try:
-        import requests
-
-        resp2 = requests.get(
+        sess = _get_neural_session()
+        resp2 = sess.get(
             "https://translate.googleapis.com/translate_a/single",
             params={"client": "gtx", "sl": source_code, "tl": target_code, "dt": "t", "q": q_txt},
-            timeout=4,
-            headers={"User-Agent": "Mozilla/5.0"},
+            timeout=1.6,
         )
         if resp2.status_code == 200:
             data = resp2.json()
@@ -1389,7 +1465,8 @@ def _neural_translate_chunk(chunk: str, target_code: str, source_code: str = "au
                 if joined.strip():
                     return _map_indic_initials_to_english(joined.strip()) if target_code == "en" else joined.strip()
     except Exception:
-        pass
+        with _NEURAL_LOCK:
+            _NEURAL_DOWN_UNTIL = time.monotonic() + 45.0
     return None
 
 
@@ -1464,11 +1541,15 @@ def _translate_offline_segment(
     if code == "en":
         working = _map_indic_initials_to_english(working)
 
-    # Map known Indic property/legal phrases on Indic token boundaries to English pivots
+    # Map known Indic property/legal phrases on Indic token boundaries to English pivots.
+    # For Indic->Indic targets, skip proper person names so Brahmi->Brahmi keeps exact long vowels.
     for indic_src in sorted(_INDIC_TO_ENGLISH.keys(), key=len, reverse=True):
+        if code != "en" and indic_src in _PROPER_NAME_INDIC_KEYS:
+            continue
         if indic_src in working:
+            trailing_guard = "" if indic_src.endswith(".") else r"(?![\u0900-\u0D7F])"
             working = re.sub(
-                rf"(?<![\u0900-\u0D7F]){re.escape(indic_src)}(?![\u0900-\u0D7F])",
+                rf"(?<![\u0900-\u0D7F]){re.escape(indic_src)}{trailing_guard}",
                 lambda _m, rep=_INDIC_TO_ENGLISH[indic_src]: rep,
                 working,
             )
@@ -1510,9 +1591,8 @@ def _translate_offline_segment(
 
         working = re.sub(r"\b[A-Za-z]{1,30}\b", _replace_word, working)
 
-        # Convert any remaining unmapped Indic characters from OTHER scripts (e.g. Kannada in Hindi mode)
-        if not protect_identifiers or transliterate_remaining_latin:
-            working = transliterate_indic_segment(working, code)
+        # Always convert any remaining unmapped Indic characters from OTHER scripts (e.g. Kannada in Hindi mode)
+        working = transliterate_indic_segment(working, code)
     else:
         # Target is English: transliterate any unmapped Indic proper names/places cleanly to Latin
         working = transliterate_indic_segment(working, "en")
@@ -1520,30 +1600,55 @@ def _translate_offline_segment(
     return working
 
 
-def translate_text(
+@lru_cache(maxsize=4096)
+def _translate_text_cached(
     text: str,
     target_language: str,
-    protect_identifiers: bool = True,
-    translate_numerals: bool = False,
-    protected_values: List[str] | None = None,
-    use_neural_translation: bool = False,
-    transliterate_remaining_latin: bool = False,
-) -> Tuple[str, List[str]]:
-    """Translate words, sentences, dates, amounts, and numerals across all 6 languages cleanly."""
-    if not text:
-        return "", []
+    protect_identifiers: bool,
+    translate_numerals: bool,
+    protected_tuple: Tuple[str, ...],
+    use_neural_translation: bool,
+    transliterate_remaining_latin: bool,
+) -> Tuple[str, Tuple[str, ...]]:
+    code = resolve_lang_code(target_language)
+    stripped = text.strip()
+    lead_ws = text[: len(text) - len(text.lstrip())]
+    trail_ws = text[len(text.rstrip()):]
+
+    # O(1) instant dictionary fast-path for clean UI labels/terms
+    if code == "en" and stripped in _INDIC_TO_ENGLISH:
+        return f"{lead_ws}{_INDIC_TO_ENGLISH[stripped]}{trail_ws}", ()
+    if code != "en" and stripped.isascii():
+        if stripped in PHRASE_TRANSLATIONS and code in PHRASE_TRANSLATIONS[stripped]:
+            res_fast = PHRASE_TRANSLATIONS[stripped][code]
+            if translate_numerals:
+                res_fast = localize_numerals(res_fast, target_language)
+            return f"{lead_ws}{res_fast}{trail_ws}", ()
+        if stripped.lower() in WORD_TRANSLATIONS and code in WORD_TRANSLATIONS[stripped.lower()]:
+            res_fast = WORD_TRANSLATIONS[stripped.lower()][code]
+            if translate_numerals:
+                res_fast = localize_numerals(res_fast, target_language)
+            return f"{lead_ws}{res_fast}{trail_ws}", ()
 
     from nlp.text_cleaner import repair_indic_pdf_spacing
 
     if any(_detect_char_script(ch) for ch in text):
         text = repair_indic_pdf_spacing(text)
 
-    code = resolve_lang_code(target_language)
-    protected = extract_protected_identifiers(text, protected_values) if protect_identifiers else []
+    raw_protected = (
+        extract_protected_identifiers(text, list(protected_tuple) if protected_tuple else None)
+        if protect_identifiers
+        else []
+    )
+    # Never lock non-target Indic-script names inside placeholders when translating across scripts!
+    protected = [
+        val for val in raw_protected
+        if not any(_detect_char_script(ch) not in (None, code) for ch in val)
+    ]
 
     working = text
     placeholders: Dict[str, str] = {}
-    if protect_identifiers:
+    if protect_identifiers and protected:
         for idx, val in enumerate(sorted(protected, key=len, reverse=True)):
             token = _alpha_token("PMID", idx)
             if val in working:
@@ -1590,10 +1695,13 @@ def translate_text(
             res_seg = f"{leading_ws}{online_out}{trailing_ws}"
             if code == "en":
                 res_seg = normalize_digits(res_seg)
-            elif not protect_identifiers or transliterate_remaining_latin or translate_numerals:
-                res_seg = localize_dates_and_amounts(res_seg, target_language)
-            if not protect_identifiers or transliterate_remaining_latin:
-                res_seg = transliterate_indic_segment(res_seg, code)
+                if any(_detect_char_script(ch) is not None for ch in res_seg):
+                    res_seg = transliterate_indic_segment(res_seg, "en")
+            else:
+                if not protect_identifiers or transliterate_remaining_latin or translate_numerals:
+                    res_seg = localize_dates_and_amounts(res_seg, target_language)
+                if any(_detect_char_script(ch) not in (None, code) for ch in res_seg):
+                    res_seg = transliterate_indic_segment(res_seg, code)
             rebuilt.append(res_seg)
         else:
             rebuilt.append(
@@ -1628,16 +1736,40 @@ def translate_text(
         else:
             working = localize_numerals(working, target_language)
 
-    if not protect_identifiers or transliterate_remaining_latin:
-        # Final script-purity repair pass to ensure near-complete target script coverage
-        if code == "en":
+    # Always eliminate foreign Indic glyphs in target output across all languages
+    if code == "en":
+        if any(_detect_char_script(ch) is not None for ch in working):
             working = normalize_digits(transliterate_indic_segment(working, "en"))
-            working = re.sub(r"[ \t]{2,}", " ", working)
-        else:
-            working = transliterate_indic_segment(working, code)
+        working = re.sub(r"[ \t]{2,}", " ", working)
+    elif (not protect_identifiers or transliterate_remaining_latin) or any(_detect_char_script(ch) not in (None, code) for ch in working):
+        working = transliterate_indic_segment(working, code)
 
-    preserved = [val for val in protected if val in working]
+    preserved = tuple(val for val in protected if val in working)
     return working, preserved
+
+
+def translate_text(
+    text: str,
+    target_language: str,
+    protect_identifiers: bool = True,
+    translate_numerals: bool = False,
+    protected_values: List[str] | None = None,
+    use_neural_translation: bool = False,
+    transliterate_remaining_latin: bool = False,
+) -> Tuple[str, List[str]]:
+    """Translate words, sentences, dates, amounts, and numerals across all 6 languages cleanly."""
+    if not text:
+        return "", []
+    res, preserved = _translate_text_cached(
+        text,
+        target_language,
+        bool(protect_identifiers),
+        bool(translate_numerals),
+        tuple(protected_values) if protected_values else (),
+        bool(use_neural_translation),
+        bool(transliterate_remaining_latin),
+    )
+    return res, list(preserved)
 
 
 def evaluate_translation_quality(
@@ -1708,7 +1840,7 @@ def translate_table_rows(
     preserve_keys: Tuple[str, ...] = ("doc_id", "evidence_id", "risk_id", "event_id", "page_number"),
 ) -> List[Dict[str, object]]:
     """Translate list-of-dicts table rows (both headers and textual cell values) cleanly."""
-    if not rows or resolve_lang_code(target_language) == "en":
+    if not rows:
         return rows
     code = resolve_lang_code(target_language)
     translated_rows: List[Dict[str, object]] = []
@@ -1716,34 +1848,42 @@ def translate_table_rows(
     for row in rows:
         out_row: Dict[str, object] = {}
         for k, v in row.items():
+            k_str = str(k)
             if k not in header_cache:
-                hk, _ = translate_text(
-                    str(k),
-                    target_language=target_language,
-                    protect_identifiers=not translate_everything,
-                    translate_numerals=translate_everything,
-                    use_neural_translation=use_neural,
-                    transliterate_remaining_latin=translate_everything and code != "en",
-                )
-                header_cache[k] = hk or str(k)
+                if code == "en" and k_str.isascii():
+                    header_cache[k] = k_str
+                else:
+                    hk, _ = translate_text(
+                        k_str,
+                        target_language=target_language,
+                        protect_identifiers=not translate_everything,
+                        translate_numerals=translate_everything,
+                        use_neural_translation=use_neural,
+                        transliterate_remaining_latin=translate_everything and code != "en",
+                    )
+                    header_cache[k] = hk or k_str
             new_k = header_cache[k]
             if isinstance(v, (int, float)) and not isinstance(v, bool):
-                if translate_everything and k not in preserve_keys:
+                if translate_everything and k not in preserve_keys and code != "en":
                     out_row[new_k] = localize_numerals(str(v), target_language)
                 else:
                     out_row[new_k] = v
             elif k in preserve_keys or v is None:
                 out_row[new_k] = v
             else:
-                tv, _ = translate_text(
-                    str(v),
-                    target_language=target_language,
-                    protect_identifiers=not translate_everything,
-                    translate_numerals=translate_everything,
-                    use_neural_translation=use_neural,
-                    transliterate_remaining_latin=translate_everything and code != "en",
-                )
-                out_row[new_k] = tv
+                v_str = str(v)
+                if code == "en" and v_str.isascii():
+                    out_row[new_k] = v
+                else:
+                    tv, _ = translate_text(
+                        v_str,
+                        target_language=target_language,
+                        protect_identifiers=not translate_everything,
+                        translate_numerals=translate_everything,
+                        use_neural_translation=use_neural,
+                        transliterate_remaining_latin=translate_everything and code != "en",
+                    )
+                    out_row[new_k] = tv
         translated_rows.append(out_row)
     return translated_rows
 
