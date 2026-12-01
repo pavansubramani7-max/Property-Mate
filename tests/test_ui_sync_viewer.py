@@ -192,12 +192,31 @@ def test_optimized_analysis_sections_deduplicated_and_table_driven() -> None:
         assert "login_privacy_ack" not in app_src
         assert "render_privacy_shield_banner_html" not in app_src
 
-        # Enriched HTML and PDF exports include Section 7 Master Dossier & Evidence Register
+        # Enriched HTML and PDF exports include Section 7 Master Dossier front-and-center
+        import pymupdf
         html_out = export_report_html(dossier).decode("utf-8")
         assert "7-SECTION MASTER INTELLIGENCE REPORT" in html_out
         assert "Master Legal Intelligence, Risk Matrix &amp; Decision Verdict" in html_out
         pdf_out = generate_pdf_report(session_res, dossier=dossier)
         assert pdf_out[:4] == b"%PDF" and len(pdf_out) > 8000
+        pdf_doc = pymupdf.open(stream=pdf_out, filetype="pdf")
+        try:
+            page1_txt = " ".join(pdf_doc[0].get_text().split())
+            all_pdf_txt = " ".join(" ".join(pg.get_text() for pg in pdf_doc).split())
+        finally:
+            pdf_doc.close()
+        assert "7-Section Master Intelligence Report" in page1_txt
+        assert "Section 7 Master Decision Headline" in page1_txt
+        assert "Section 7: Master Legal Intelligence" in all_pdf_txt
+        assert all_pdf_txt.index("7-Section Master Intelligence &") < all_pdf_txt.index("Complete 15-Section Reference Appendix")
+
+        # Direct call without passing dossier must also include 7-Section Master Intelligence
+        pdf_auto = generate_pdf_report(session_res)
+        pdf_auto_doc = pymupdf.open(stream=pdf_auto, filetype="pdf")
+        try:
+            assert "7-Section Master Intelligence Report" in " ".join(pdf_auto_doc[0].get_text().split())
+        finally:
+            pdf_auto_doc.close()
 
         sec_cons = opt[0]
         for tb in sec_cons["tables"]:

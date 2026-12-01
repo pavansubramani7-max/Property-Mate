@@ -137,15 +137,16 @@ def build_pdf_report_bytes(
         """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
         @page {
             margin: 18mm 14mm 18mm 14mm;
-            @top-right { content: "PROPERTY-MATE ENTERPRISE DOSSIER"; font-family: "Times New Roman", serif; font-size: 7.5pt; color: #7C5C10; }
+            @top-right { content: "PROPERTY-MATE ENTERPRISE · 7-SECTION MASTER DOSSIER"; font-family: "Times New Roman", serif; font-size: 7.5pt; color: #2F4A63; }
             @bottom-left { content: "Document-Evidence Intelligence · Not a Legal Title Guarantee"; font-family: "Times New Roman", serif; font-size: 7.5pt; color: #64748B; }
-            @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: "Times New Roman", serif; font-size: 7.5pt; color: #090D16; }
+            @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: "Times New Roman", serif; font-size: 7.5pt; color: #131B2B; }
         }
-        body { font-family: "Times New Roman", "Nirmala UI", "Noto Sans", serif; font-size: 9.2pt; color: #111827; line-height: 1.45; }
-        .cover { border: 2px solid #2F4A63; border-top: 5px solid #131B2B; padding: 18px 20px; background: #CFEAE0; margin-bottom: 14px; border-radius: 6px; }
-        .master-sec { border: 2px solid #2F4A63; border-left: 6px solid #131B2B; background: #F3F7FA; padding: 10px 14px; margin: 10px 0; }
+        body { font-family: "Times New Roman", "Nirmala UI", "Noto Sans", serif; font-size: 9.2pt; color: #131B2B; line-height: 1.48; }
+        .cover { border: 2px solid #2F4A63; border-top: 6px solid #131B2B; padding: 16px 20px; background: #CFEAE0; margin-bottom: 12px; border-radius: 6px; }
+        .master-sec { border: 2px solid #2F4A63; border-left: 6px solid #131B2B; background: #F4F8FA; padding: 12px 15px; margin: 12px 0; border-radius: 4px; }
+        .master-pill { background: #CFEAE0; border-left: 4px solid #2F4A63; padding: 7px 10px; margin: 6px 0 8px 0; font-weight: bold; color: #131B2B; }
         .toc-box { border: 1px solid #5B91A3; padding: 10px 14px; margin: 10px 0 14px 0; background: #FFFFFF; }
-        h1 { color: #131B2B; font-size: 18pt; border-bottom: 2.5px solid #2F4A63; padding-bottom: 4px; margin-bottom: 4px; }
+        h1 { color: #131B2B; font-size: 17pt; border-bottom: 2.5px solid #2F4A63; padding-bottom: 4px; margin-bottom: 5px; }
         h2 { color: #131B2B; font-size: 12pt; border-bottom: 1.5px solid #5B91A3; padding-bottom: 3px; margin-top: 14px; }
         h3 { color: #2F4A63; font-size: 10.5pt; margin-top: 10px; }
         table { width: 100%; border-spacing: 0; margin-top: 6px; margin-bottom: 10px; }
@@ -157,21 +158,38 @@ def build_pdf_report_bytes(
         </style></head><body>"""
     ]
 
-    # Cover Header, Investigation ID & Table of Contents
+    # Cover Header, Investigation ID & 7-Section Master Dossier Table of Contents
     brand_title = t_lbl("Property-Mate") if full_mode else "PROPERTY-MATE ENTERPRISE"
     inv_id = (dossier or {}).get("investigation_id", f"INV-V{report_version}")
+    suit_rec = str(((dossier or {}).get("suitability") or {}).get("recommendation") or risk_idx.risk_band)
     outcome_str = (dossier or {}).get("dossier_outcome", "DOCUMENTARY REVIEW COMPLETE — ISSUES REQUIRE VERIFICATION.")
+    opt_secs = (dossier or {}).get("sections_optimized") or []
+    canonical_secs = (dossier or {}).get("sections_15") or (dossier or {}).get("sections") or (dossier or {}).get("sections_10") or []
+    master_sec_obj = next((s for s in opt_secs if s.get("is_master_section")), None)
+
     parts.append(
-        f"<div class='cover'><h1>{brand_title} · {t_lbl('Property')} {t_lbl('Report')}</h1>"
-        f"<p><strong>Investigation ID:</strong> {_esc(inv_id)} · <strong>Generated:</strong> {_esc(generated_at)}</p>"
+        f"<div class='cover'><h1>{brand_title} · 7-Section Master Intelligence Report</h1>"
+        f"<p><strong>Investigation ID:</strong> {_esc(inv_id)} · <strong>Version:</strong> v{report_version} · <strong>Generated:</strong> {_esc(generated_at)}</p>"
+        f"<p><strong>Master Recommendation:</strong> {_esc(suit_rec)} · <strong>Risk Band:</strong> {_esc(risk_idx.risk_band)}</p>"
         f"<p><strong>Outcome:</strong> {_esc(outcome_str)}</p></div>"
     )
-    parts.append(f"<h2>{t_lbl('Consolidated Multilingual Property Intelligence & Due Diligence Report')}</h2>")
-    canonical_secs = (dossier or {}).get("sections_15") or (dossier or {}).get("sections") or (dossier or {}).get("sections_10") or []
-    if canonical_secs:
+    if master_sec_obj and master_sec_obj.get("master_highlight"):
+        parts.append(
+            f"<div class='master-sec'><h3>Section 7 Master Decision Headline</h3>"
+            f"<div class='master-pill'>{t_body(str(master_sec_obj['master_highlight']).replace('**', ''), all_protected)}</div>"
+            f"<p>{t_body(master_sec_obj.get('summary', ''), all_protected)}</p></div>"
+        )
+    parts.append(f"<h2>{t_lbl('Consolidated 7-Section Master Property Intelligence & Evidence Dossier')}</h2>")
+    if opt_secs:
+        opt_toc = "".join(f"<li><strong>Section {s['section_number']}:</strong> {_esc(s['title'])}</li>" for s in opt_secs)
+        parts.append(
+            f"<div class='toc-box'><strong>7 Core Intelligence Sections (Featuring Flagship Section 7 Master Synthesis)</strong>"
+            f"<ul>{opt_toc}</ul></div>"
+        )
+    elif canonical_secs:
         keep_nums = set(selected_sections) if selected_sections else {s["section_number"] for s in canonical_secs}
         toc_items = "".join(f"<li>{_esc(s['title'])}</li>" for s in canonical_secs if s["section_number"] in keep_nums)
-        parts.append(f"<div class='toc-box'><strong>15-Section Report Table of Contents ({len(keep_nums)} Sections Included)</strong><ul>{toc_items}</ul></div>")
+        parts.append(f"<div class='toc-box'><strong>Report Table of Contents ({len(keep_nums)} Sections Included)</strong><ul>{toc_items}</ul></div>")
     parts.append(
         "<table>"
         f"<tr><th>{t_lbl('Field')}</th><th>{t_lbl('Value')}</th></tr>"
@@ -235,7 +253,68 @@ def build_pdf_report_bytes(
         parts.append(f"<li>{t_body(tk, all_protected)}</li>")
     parts.append("</ul>")
 
-    # 1. Document Inventory
+    # PRIMARY CORE REPORT: Complete 7-Section Master Intelligence Dossier (Front & Center)
+    if opt_secs:
+        parts.append("<h2>7-Section Master Intelligence &amp; Cross-Document Comparison Dossier</h2>")
+        for s_opt in opt_secs:
+            is_master = bool(s_opt.get("is_master_section"))
+            sec_hdr = f"Section {s_opt['section_number']}: {s_opt['title']}"
+            if is_master:
+                parts.append(f"<div class='master-sec'><h3>{_esc(sec_hdr)}</h3>")
+                if s_opt.get("master_highlight"):
+                    parts.append(f"<div class='master-pill'>{t_body(str(s_opt['master_highlight']).replace('**', ''), all_protected)}</div>")
+                parts.append(f"<p>{t_body(s_opt.get('summary', ''), all_protected)}</p></div>")
+            else:
+                parts.append(f"<h3>{_esc(sec_hdr)}</h3>")
+                parts.append(f"<p>{t_body(s_opt.get('summary', ''), all_protected)}</p>")
+            for tb in s_opt.get("tables") or []:
+                tb_rows = tb.get("rows") or []
+                if not tb_rows or not isinstance(tb_rows[0], dict):
+                    continue
+                tb_title = str(tb.get("title", ""))
+                if tb_title:
+                    parts.append(f"<p><strong>{_esc(tb_title)}</strong></p>")
+                cols = list(tb_rows[0].keys())[:8]
+                parts.append("<table><tr>" + "".join(f"<th>{_esc(c)}</th>" for c in cols) + "</tr>")
+                for row in tb_rows[:55]:
+                    parts.append("<tr>" + "".join(f"<td>{t_body(str(row.get(c, ''))[:480], all_protected)}</td>" for c in cols) + "</tr>")
+                parts.append("</table>")
+
+    # Statutory Closing Costs, Stamp Duty & Tax Outflow Schedule
+    sc_pdf = (dossier or {}).get("statutory_costs") or {}
+    if float(sc_pdf.get("consideration_inr", 0.0) or 0.0) > 0:
+        parts.append("<h2>Statutory Stamp Duty, Registration Fee &amp; Sec. 194-IA TDS Schedule</h2>")
+        parts.append("<table><tr><th>Statutory Component</th><th>Amount</th><th>Rate / Provision</th></tr>")
+        parts.append(f"<tr><td>Declared Consideration</td><td>Rs. {float(sc_pdf.get('consideration_inr', 0.0)):,.0f}</td><td>Sec. 54 Transfer of Property Act</td></tr>")
+        parts.append(f"<tr><td>Stamp Duty Estimate</td><td>Rs. {float(sc_pdf.get('stamp_duty_inr', 0.0)):,.0f}</td><td>{_esc(str(sc_pdf.get('stamp_duty_rate_label', 'State Rate')))}</td></tr>")
+        parts.append(f"<tr><td>Registration Fee</td><td>Rs. {float(sc_pdf.get('registration_fee_inr', 0.0)):,.0f}</td><td>Registration Act</td></tr>")
+        parts.append(f"<tr><td>Total Govt Closing Outflow</td><td><strong>Rs. {float(sc_pdf.get('estimated_total_govt_outflow_inr', 0.0)):,.0f}</strong></td><td>Combined Statutory Outflow</td></tr>")
+        if sc_pdf.get("tds_applicable"):
+            parts.append(f"<tr><td>Sec. 194-IA 1% TDS</td><td>Rs. {float(sc_pdf.get('tds_194ia_inr', 0.0)):,.0f}</td><td>Challan Form 26QB Mandatory (&gt;= Rs. 50L)</td></tr>")
+        parts.append("</table>")
+
+    # Formal Seller Legal Requisition Draft
+    req_txt = (dossier or {}).get("legal_requisition_text") or ""
+    if req_txt.strip():
+        parts.append("<h2>Buyer Legal Requisition Notice Draft (For Advocate Review)</h2>")
+        parts.append("<div class='pagebox'>" + "<br/>".join(_esc(ln) for ln in req_txt.splitlines()[:65]) + "</div>")
+
+    # Verbatim Evidence Traceability Register
+    ev_recs = (dossier or {}).get("evidence_records") or []
+    if ev_recs:
+        parts.append("<h2>Source-Linked Verbatim Evidence Register</h2>")
+        parts.append("<table><tr><th>Evidence ID</th><th>Document &amp; Page</th><th>Entity / Event</th><th>Verbatim Source Passage</th><th>Verification Status</th></tr>")
+        for ev in ev_recs[:65]:
+            parts.append(
+                f"<tr><td><code>{_esc(str(ev.get('evidence_id', '-')))}</code></td>"
+                f"<td>{_esc(str(ev.get('source_document', '-')))} (p.{_esc(str(ev.get('page_number', 1)))})</td>"
+                f"<td>{_esc(str(ev.get('related_entity', '-')))}</td>"
+                f"<td>{t_body(str(ev.get('exact_passage', '-'))[:280], all_protected)}</td>"
+                f"<td>{_esc(str(ev.get('verification_status', '-')))}</td></tr>"
+            )
+        parts.append("</table>")
+
+    # 1. Forensic Document Inventory & Supporting Appendix
     parts.append(f"<h2>{t_lbl('1')}. {t_lbl('Executive Summary & Document Inventory')}</h2>")
     parts.append(
         "<table>"
@@ -438,68 +517,6 @@ def build_pdf_report_bytes(
         parts.append("</table>")
     else:
         parts.append(f"<p>{t_body('No human lawyer review entries have been recorded on this report version yet.')}</p>")
-
-    # Render Core 7-Section Optimised Dossier (featuring Section 7 Master Synthesis) + Full Details
-    opt_secs = (dossier or {}).get("sections_optimized") or []
-    if opt_secs:
-        parts.append("<h2>7-Section Master Intelligence &amp; Cross-Document Comparison Dossier</h2>")
-        for s_opt in opt_secs:
-            is_master = bool(s_opt.get("is_master_section"))
-            sec_hdr = f"Section {s_opt['section_number']}: {s_opt['title']}"
-            if is_master:
-                parts.append(f"<div class='master-sec'><h3>{_esc(sec_hdr)}</h3>")
-                if s_opt.get("master_highlight"):
-                    parts.append(f"<p><strong>{_esc(str(s_opt['master_highlight']).replace('**', ''))}</strong></p>")
-                parts.append(f"<p>{t_body(s_opt.get('summary', ''), all_protected)}</p></div>")
-            else:
-                parts.append(f"<h3>{_esc(sec_hdr)}</h3>")
-                parts.append(f"<p>{t_body(s_opt.get('summary', ''), all_protected)}</p>")
-            for tb in s_opt.get("tables") or []:
-                tb_rows = tb.get("rows") or []
-                if not tb_rows or not isinstance(tb_rows[0], dict):
-                    continue
-                tb_title = str(tb.get("title", ""))
-                if tb_title:
-                    parts.append(f"<p><strong>{_esc(tb_title)}</strong></p>")
-                cols = list(tb_rows[0].keys())[:8]
-                parts.append("<table><tr>" + "".join(f"<th>{_esc(c)}</th>" for c in cols) + "</tr>")
-                for row in tb_rows[:50]:
-                    parts.append("<tr>" + "".join(f"<td>{t_body(str(row.get(c, ''))[:320], all_protected)}</td>" for c in cols) + "</tr>")
-                parts.append("</table>")
-
-    # Statutory Closing Costs, Stamp Duty & Tax Outflow Schedule
-    sc_pdf = (dossier or {}).get("statutory_costs") or {}
-    if float(sc_pdf.get("consideration_inr", 0.0) or 0.0) > 0:
-        parts.append("<h2>Statutory Stamp Duty, Registration Fee &amp; Sec. 194-IA TDS Schedule</h2>")
-        parts.append("<table><tr><th>Statutory Component</th><th>Amount</th><th>Rate / Provision</th></tr>")
-        parts.append(f"<tr><td>Declared Consideration</td><td>Rs. {float(sc_pdf.get('consideration_inr', 0.0)):,.0f}</td><td>Sec. 54 Transfer of Property Act</td></tr>")
-        parts.append(f"<tr><td>Stamp Duty Estimate</td><td>Rs. {float(sc_pdf.get('stamp_duty_inr', 0.0)):,.0f}</td><td>{_esc(str(sc_pdf.get('stamp_duty_rate_label', 'State Rate')))}</td></tr>")
-        parts.append(f"<tr><td>Registration Fee</td><td>Rs. {float(sc_pdf.get('registration_fee_inr', 0.0)):,.0f}</td><td>Registration Act</td></tr>")
-        parts.append(f"<tr><td>Total Govt Closing Outflow</td><td><strong>Rs. {float(sc_pdf.get('estimated_total_govt_outflow_inr', 0.0)):,.0f}</strong></td><td>Combined Statutory Outflow</td></tr>")
-        if sc_pdf.get("tds_applicable"):
-            parts.append(f"<tr><td>Sec. 194-IA 1% TDS</td><td>Rs. {float(sc_pdf.get('tds_194ia_inr', 0.0)):,.0f}</td><td>Challan Form 26QB Mandatory (&gt;= Rs. 50L)</td></tr>")
-        parts.append("</table>")
-
-    # Verbatim Evidence Traceability Register
-    ev_recs = (dossier or {}).get("evidence_records") or []
-    if ev_recs:
-        parts.append("<h2>Source-Linked Verbatim Evidence Register</h2>")
-        parts.append("<table><tr><th>Evidence ID</th><th>Document &amp; Page</th><th>Entity / Event</th><th>Verbatim Source Passage</th><th>Verification Status</th></tr>")
-        for ev in ev_recs[:60]:
-            parts.append(
-                f"<tr><td><code>{_esc(str(ev.get('evidence_id', '-')))}</code></td>"
-                f"<td>{_esc(str(ev.get('source_document', '-')))} (p.{_esc(str(ev.get('page_number', 1)))})</td>"
-                f"<td>{_esc(str(ev.get('related_entity', '-')))}</td>"
-                f"<td>{t_body(str(ev.get('exact_passage', '-'))[:260], all_protected)}</td>"
-                f"<td>{_esc(str(ev.get('verification_status', '-')))}</td></tr>"
-            )
-        parts.append("</table>")
-
-    # Formal Seller Legal Requisition Draft
-    req_txt = (dossier or {}).get("legal_requisition_text") or ""
-    if req_txt.strip():
-        parts.append("<h2>Buyer Legal Requisition Notice Draft (For Advocate Review)</h2>")
-        parts.append("<div class='pagebox'>" + "<br/>".join(_esc(ln) for ln in req_txt.splitlines()[:60]) + "</div>")
 
     # Render Complete Canonical 15-Section Property Intelligence Appendix when provided
     canonical_secs = (dossier or {}).get("sections_15") or (dossier or {}).get("sections") or (dossier or {}).get("sections_10") or []

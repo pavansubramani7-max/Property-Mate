@@ -592,7 +592,23 @@ def export_report_html(report: Dict[str, Any]) -> bytes:
         if req_txt.strip():
             sec_blocks.append(f"<section><h2>Draft Legal Requisition Notice</h2><pre style='white-space:pre-wrap;font-family:inherit;'>{esc(req_txt)}</pre></section>")
 
+        sc_html = report.get("statutory_costs") or {}
+        if float(sc_html.get("consideration_inr", 0.0) or 0.0) > 0:
+            sc_rows = (
+                f"<tr><td>Declared Consideration</td><td>Rs. {float(sc_html.get('consideration_inr', 0.0)):,.0f}</td><td>Sec. 54 Transfer of Property Act</td></tr>"
+                f"<tr><td>Stamp Duty Estimate</td><td>Rs. {float(sc_html.get('stamp_duty_inr', 0.0)):,.0f}</td><td>{esc(sc_html.get('stamp_duty_rate_label', 'State Rate'))}</td></tr>"
+                f"<tr><td>Registration Fee</td><td>Rs. {float(sc_html.get('registration_fee_inr', 0.0)):,.0f}</td><td>Registration Act</td></tr>"
+                f"<tr><td>Total Govt Closing Outflow</td><td><strong>Rs. {float(sc_html.get('estimated_total_govt_outflow_inr', 0.0)):,.0f}</strong></td><td>Combined Statutory Outflow</td></tr>"
+            )
+            if sc_html.get("tds_applicable"):
+                sc_rows += f"<tr><td>Sec. 194-IA 1% TDS</td><td>Rs. {float(sc_html.get('tds_194ia_inr', 0.0)):,.0f}</td><td>Challan Form 26QB Mandatory (&gt;= Rs. 50L)</td></tr>"
+            sec_blocks.append(
+                "<section><h2>Statutory Stamp Duty, Registration Fee &amp; Sec. 194-IA TDS Schedule</h2>"
+                f"<div class='tbl-wrap'><table><thead><tr><th>Component</th><th>Amount</th><th>Rate / Provision</th></tr></thead><tbody>{sc_rows}</tbody></table></div></section>"
+            )
+
         if canonical_secs:
+            sec_blocks.append("<div class='hero' style='margin-top:26px;'><h2>Complete 15-Section Forensic Reference Appendix</h2></div>")
             for s in canonical_secs:
                 kps = "".join(f"<li>{esc(kp)}</li>" for kp in s.get("key_points", []) if kp)
                 warns = "".join(f"<p style='color:#991B1B;font-weight:bold;'>Alert: {esc(w)}</p>" for w in s.get("warnings", []) if w)

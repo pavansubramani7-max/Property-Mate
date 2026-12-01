@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Optional
 
 from database.models import LawyerReviewRecord, SessionVerificationResult
+from reporting.dossier_builder import build_10_section_investigation_report
 from reporting.pdf_builder import build_pdf_report_bytes
 
 
@@ -19,7 +20,13 @@ def generate_pdf_report(
     dossier: Optional[Dict[str, Any]] = None,
     selected_sections: Optional[List[int]] = None,
 ) -> bytes:
-    """Generate Black & Gold multilingual PDF dossier bytes in memory without retaining server copy."""
+    """Generate 7-Section Master Intelligence & Reference PDF dossier bytes in memory."""
+    resolved_dossier = dossier
+    if resolved_dossier is None:
+        resolved_dossier = build_10_section_investigation_report(
+            session_res,
+            lawyer_reviews=lawyer_reviews,
+        )
     return build_pdf_report_bytes(
         session_res=session_res,
         report_mode=report_mode,
@@ -28,6 +35,6 @@ def generate_pdf_report(
         translate_numerals=translate_numerals,
         use_neural_translation=use_neural_translation,
         translate_everything=translate_everything,
-        dossier=dossier,
+        dossier=resolved_dossier,
         selected_sections=selected_sections,
     )

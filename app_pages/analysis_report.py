@@ -314,8 +314,19 @@ with tab_dossier:
     # Bottom Download Strip ("at last only" after reading the 10 sections)
     st.space("small")
     with st.container(border=True):
-        st.markdown("**Download Complete Report & Evidence Bundle**")
-        _bot_pdf_key = (dossier["investigation_id"], active_mode, chosen_report_lang, bool(translate_everything))
+        st.markdown("**Download Complete 7-Section Master Report & Evidence Bundle**")
+        _bot_pdf_key = (
+            "pdf-7sec-v2",
+            dossier["investigation_id"],
+            next_version,
+            len(session_res.documents),
+            comp["pages_analysed"],
+            len(lawyer_reviews),
+            active_mode,
+            chosen_report_lang,
+            bool(translate_everything),
+            tuple(sorted(user_overrides.items())),
+        )
         if st.session_state.get("_pm_bottom_pdf_key") != _bot_pdf_key:
             try:
                 st.session_state["_pm_bottom_pdf_bytes"] = generate_pdf_report(
@@ -336,7 +347,7 @@ with tab_dossier:
         b1.download_button(
             f"Download PDF (v{next_version})",
             data=bot_pdf_bytes,
-            file_name=f"property_mate_report_{dossier['investigation_id']}.pdf",
+            file_name=f"property_mate_master_7sec_{dossier['investigation_id']}_v{next_version}.pdf",
             mime="application/pdf",
             type="primary",
             disabled=not bot_pdf_bytes,
@@ -346,7 +357,7 @@ with tab_dossier:
         b2.download_button(
             "Excel Register (.xlsx)",
             data=export_evidence_register_xlsx(dossier),
-            file_name=f"property_mate_evidence_{dossier['investigation_id']}.xlsx",
+            file_name=f"property_mate_evidence_{dossier['investigation_id']}_v{next_version}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             width="stretch",
             key="bottom_quick_xlsx_dl",
@@ -354,7 +365,7 @@ with tab_dossier:
         b3.download_button(
             "Web Report (.html)",
             data=export_report_html(dossier),
-            file_name=f"property_mate_report_{dossier['investigation_id']}.html",
+            file_name=f"property_mate_master_7sec_{dossier['investigation_id']}_v{next_version}.html",
             mime="text/html",
             width="stretch",
             key="bottom_quick_html_dl",
@@ -487,15 +498,15 @@ with tab_evidence:
             st.dataframe(pd.DataFrame(qc["checks"]), hide_index=True, width="stretch", alt="Quality control checks")
 
 with tab_exports:
-    st.subheader("Export Complete or Selected-Section 15-Section Report")
+    st.subheader("Export Complete 7-Section Master Dossier & Reference Bundle")
     export_sec_nums = st.multiselect(
-        "Select PDF sections (leave all selected for complete 15-Section Report)",
+        "Filter 15-Section Reference Appendix (all 7 Master Sections + Section 7 Verdict always included)",
         options=[s["section_number"] for s in sections_10],
         default=[s["section_number"] for s in sections_10],
         format_func=lambda n: f"SEC-{n:02d}",
         key="rep_pdf_sec_select",
     )
-    with st.spinner(f"Building {active_mode} 15-Section PDF Dossier..."):
+    with st.spinner(f"Building {active_mode} 7-Section Master PDF Dossier..."):
         try:
             pdf_bytes = generate_pdf_report(
                 session_res,
@@ -516,14 +527,14 @@ with tab_exports:
     if pdf_err:
         st.error(f"PDF export error: {pdf_err}")
     else:
-        st.success(f"Dossier Exports Ready · PDF ({len(pdf_bytes) // 1024} KB) · Investigation `{dossier['investigation_id']}`")
+        st.success(f"Master Exports Ready · PDF ({len(pdf_bytes) // 1024} KB) · Investigation `{dossier['investigation_id']}`")
 
     ex1, ex2, ex3, ex4, ex5 = st.columns(5)
     with ex1:
         dl = st.download_button(
             f"PDF (v{next_version})",
             data=pdf_bytes,
-            file_name=f"property_mate_dossier_{dossier['investigation_id']}_v{next_version}.pdf",
+            file_name=f"property_mate_master_7sec_{dossier['investigation_id']}_v{next_version}.pdf",
             mime="application/pdf",
             type="primary",
             disabled=not pdf_bytes,
@@ -539,7 +550,7 @@ with tab_exports:
         st.download_button(
             "Excel (.xlsx)",
             data=export_evidence_register_xlsx(dossier),
-            file_name=f"property_mate_evidence_{dossier['investigation_id']}.xlsx",
+            file_name=f"property_mate_evidence_{dossier['investigation_id']}_v{next_version}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             width="stretch",
             key="report_xlsx_dl_btn",
@@ -548,7 +559,7 @@ with tab_exports:
         st.download_button(
             "HTML",
             data=export_report_html(dossier),
-            file_name=f"property_mate_dossier_{dossier['investigation_id']}.html",
+            file_name=f"property_mate_master_7sec_{dossier['investigation_id']}_v{next_version}.html",
             mime="text/html",
             width="stretch",
             key="report_html_dl_btn",
