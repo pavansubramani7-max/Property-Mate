@@ -6,9 +6,9 @@
 [![Python](https://img.shields.io/badge/Python-3.13-blue.svg)](https://python.org)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.67%2B-FF4B4B.svg)](https://streamlit.io)
 [![FastAPI](https://img.shields.io/badge/FastAPI-REST%20API-009688.svg)](https://fastapi.tiangolo.com)
-[![Tests](https://img.shields.io/badge/Tests-64%20cases%20(13%20modules)-brightgreen.svg)](#testing)
-[![Frontend](https://img.shields.io/badge/LEGIT%20AI-Next.js%2015%20%2B%20Leaflet%20GIS-0F172A.svg)](#fastapi-rest-service--legit-ai-web-platform)
-[![Languages](https://img.shields.io/badge/Languages-6%20Indic%20Scripts-orange.svg)](#language-support)
+[![Tests](https://img.shields.io/badge/Tests-73%20passed%20(20%20pages%20audited)-brightgreen.svg)](#testing)
+[![Frontend](https://img.shields.io/badge/LEGIT%20AI-Next.js%2015%20%2B%20Leaflet%20GIS-131B2B.svg)](#fastapi-rest-service--legit-ai-web-platform)
+[![Languages](https://img.shields.io/badge/Languages-6%20Indic%20Scripts-5B91A3.svg)](#language-support-zero-script-mixing)
 [![ML Models](https://img.shields.io/badge/NumPy%20ML-Zero%20SciPy%20DLL-success.svg)](#ml-models--zero-leakage-audit)
 
 ---
@@ -16,70 +16,81 @@
 ## Table of Contents
 1. [Overview](#overview)
 2. [UI & Visual Architecture](#ui--visual-architecture)
-3. [Strict 10-Section Property Intelligence Report](#strict-10-section-property-intelligence-report)
-4. [Geospatial, Temporal & Suitability Engines](#geospatial-temporal--suitability-engines)
-5. [Synthetic Sample Testing Lab](#synthetic-sample-testing-lab)
-6. [Honest Implementation Status Matrix](#honest-implementation-status-matrix)
-7. [ML Models & Zero-Leakage Audit](#ml-models--zero-leakage-audit)
-8. [Privacy, Security & Role-Based Access Control](#privacy-security--role-based-access-control)
-9. [Installation & Quick Start](#installation--quick-start)
-10. [FastAPI REST Service & LEGIT AI Web Platform](#fastapi-rest-service--legit-ai-web-platform)
-11. [Testing](#testing)
-12. [Deployment](#deployment)
-13. [Version History](#version-history)
-14. [Important Disclaimers](#important-disclaimers)
+3. [7-Section Master Property Intelligence Report & 15-Section Appendix](#7-section-master-property-intelligence-report--15-section-appendix)
+4. [Multilingual Translation & Multi-Document Workspace](#multilingual-translation--multi-document-workspace)
+5. [Geospatial, Temporal & Suitability Engines](#geospatial-temporal--suitability-engines)
+6. [Synthetic Sample Testing Lab](#synthetic-sample-testing-lab)
+7. [Honest Implementation Status Matrix](#honest-implementation-status-matrix)
+8. [Complete Repository Structure](#complete-repository-structure)
+9. [ML Models & Zero-Leakage Audit](#ml-models--zero-leakage-audit)
+10. [Privacy, Security & Role-Based Access Control](#privacy-security--role-based-access-control)
+11. [Installation & Quick Start](#installation--quick-start)
+12. [FastAPI REST Service & LEGIT AI Web Platform](#fastapi-rest-service--legit-ai-web-platform)
+13. [Testing](#testing)
+14. [Deployment (Streamlit Cloud, Local Windows & Docker)](#deployment-streamlit-cloud-local-windows--docker)
+15. [Version History](#version-history)
+16. [Important Disclaimers](#important-disclaimers)
 
 ---
 
 ## Overview
 
-**Property-Mate Enterprise** (central AI: **LEGIT AI**) is an evidence-driven Indian property intelligence and document due diligence platform built with a shared **FastAPI** engine, primary **Next.js 15 Clean White Institutional UI**, and **Streamlit** compatibility workspace.
+**Property-Mate Enterprise** (central AI: **LEGIT AI**) is an evidence-driven Indian property intelligence and document due diligence platform built with a shared **FastAPI** backend, **Streamlit 1.67+** flagship investigation workspace (`app.py`, `app_pages/`), and companion **Next.js 15 Clean Institutional UI** (`web/`).
 
-Instead of acting as a generic chatbot or certifying legal title, Property-Mate executes a traceable documentary pipeline:
+Instead of acting as a generic chatbot or certifying legal title, Property-Mate executes a traceable, cross-document verification pipeline:
 
 ```
-LOGIN (Argon2id + Brute-Force Lockout)
-  → UPLOAD DOCUMENTS (PDF, DOCX, JPG, PNG, TIFF + Malware Scan)
+LOGIN GATEWAY (Argon2id + Owner Invite / Approval + Brute-Force Lockout)
+  → UPLOAD DOCUMENTS (PDF, DOCX, JPG, PNG, TIFF + Malware Scan; works on any uploaded bundle)
   → OCR & SCRIPT NORMALIZATION (EN / KN / HI / TA / TE / ML)
   → DOCUMENT CLASSIFICATION, VISION REGIONS & ENTITY / SURVEY EXTRACTION
-  → TEMPORAL & CONTRADICTION REASONING + GEOSPATIAL PROXIMITY SCREENING
-  → 100-POINT SUITABILITY SCORING + STRICT 10-SECTION INVESTIGATION REPORT
-  → EXPORT (PDF / 9-Sheet XLSX / HTML / JSON / CSV)
+  → CROSS-DOCUMENT COMPARISON, TEMPORAL REASONING & GEOSPATIAL PROXIMITY SCREENING
+  → 7-SECTION MASTER INTELLIGENCE DOSSIER + SECTION 7 DECISION VERDICT + 15-SECTION APPENDIX
+  → EXPORT (Page-1 Master PDF / Standalone HTML / 9-Sheet XLSX / JSON / CSV)
 ```
 
 ---
 
 ## UI & Visual Architecture
 
-Property-Mate uses a **Clean White & Warm Alabaster Institutional Theme**:
+Property-Mate uses an **Executive Coastal Slate & Seafoam Theme** defined in `.streamlit/config.toml` and `styles/main.css`:
 
-- **Palette & Typography:** Pure white (`#FFFFFF`) primary canvas, warm alabaster (`#F8FAFC` / `#F1F5F9`) secondary panels, midnight slate (`#0F172A` / `#334155`) high-contrast text, and restrained antique gold (`#9E7316`) highlights.
-- **Primary Web Platform (`web/`):** Focused 6-item navigation (`Home`, `Investigate Property`, `Intelligence Reports`, `Document Library`, `LEGIT AI`, `Security & Account`) with zero decorative 3D/radar clutter, interactive **Leaflet** geospatial property screening maps (`PropertyGeoMap.tsx`), and expandable **10-Section Report Viewer** (`DossierViewer.tsx`).
-- **Streamlit Compatibility Workspace (`app.py`, `app_pages/`):** Preserved Clean White workflow synced to the same 10-section report, suitability breakdown, and geospatial screening.
+- **Palette & Typography:** Midnight Navy (`#131B2B`) high-contrast text, Coastal Slate (`#2F4A63`) primary headers and borders, Muted Teal (`#5B91A3`) semantic rules, Seafoam Mint (`#CFEAE0`) callouts and table headers over clean `#F3F5F7` / `#FFFFFF` canvases with crisp `sans-serif` typography and protected Material Symbols (`:material/...:`).
+- **Streamlined Executive Login Gateway (`app.py`, `components/login_gateway.py`):** Centered frosted card (`max-width: 580px`) with pill-styled tabs (`Sign in`, `Request access`, `Reset password`), compact 2-column onboarding fields, and subtle animated architectural canvas without distracting consent clutter.
+- **Contextual `ⓘ Learn` NLP Popovers (`utils/ui_helpers.py`):** Hover/tap `ⓘ Learn` explainers placed directly under section concepts disclosing the exact NLP/ML technique (*1. NLP Concept Used*, *2. How It Works*, *3. How This Helps You*).
 
 ---
 
-## Strict 10-Section Property Intelligence Report
+## 7-Section Master Property Intelligence Report & 15-Section Appendix
 
-Every investigation, AI summary, and export renders **exactly 10 numbered sections** (`reporting/dossier_builder.py`):
+Both the live **Complete Reports** workspace (`app_pages/analysis_report.py`) and exported **PDF / HTML** deliverables lead with **7 deduplicated, table-driven Master Intelligence Sections** (`reporting/dossier_builder.py`) culminating in **flagship Section 7 Master Synthesis**, followed by the complete **15-Section Reference Appendix**:
 
 | Section | Title | Core Coverage |
 |---|---|---|
-| `01` | Executive Property Intelligence | Property identity, suitability score, purchase recommendation, alerts, strengths/weaknesses, evidence coverage |
-| `02` | Document Forensics and Authenticity Assessment | Document inventory, OCR confidence, vision regions (stamps/seals/signatures), duplicate pages, manual checks |
-| `03` | Ownership, Title Chain and Legal Validity | Root of title, historical chronology, seller identity consistency, Mother/Sale deeds, POA/succession |
-| `04` | Encumbrance, Financial and Liability Investigation | Encumbrance Certificate periods, active mortgages, unreleased loans, tax continuity, consideration checks |
-| `05` | Government Records, Land Classification and Regulatory Compliance | RTC/Pahani, Mutation, A/B/E-Khata, DC Conversion, acquisition indicators, BDA/RERA & source distinction |
-| `06` | Geospatial, Environmental and Location Intelligence | Coordinate validator, Leaflet map, configurable screening bands, lake/drain/SWD/STP proximity findings |
-| `07` | Survey, Boundary, Access and Physical Verification | Survey/sub-division numbers, extents, N/S/E/W boundaries, access road, surveyor verification flags |
-| `08` | Litigation, Disputes and Historical Risk | Litigation indicators, injunctions, disputes, acquisition notices, required court-record verification |
-| `09` | Risk Assessment, Evidence Gaps and Verification Checklist | Consolidated severity register (`CRITICAL`–`INFORMATIONAL`), citations, model confidence vs legal severity |
-| `10` | Final Purchase Suitability and Decision Intelligence | 100-point ledger breakdown, critical risk overrides, pre-token & pre-registration buyer conditions |
+| `01` | **Cross-Document Comparisons & Consistency** | Multi-document cross-checks on buyer, seller, survey numbers, consideration, extents, dates, and readability status (`Match`, `Verified Match`, `Discrepancy`, `Review Required`) — operates directly on uploaded documents |
+| `02` | **Ownership Details, Parties & Chronology** | Seller/Buyer/Previous Owner/Witness roster, SVG historical chain-of-title graph, transfer sequence, and time gaps |
+| `03` | **Property Identification, Survey & Boundaries** | Survey/sub-division numbers, consolidated property profile, extent/area, N/S/E/W boundaries, village/taluk |
+| `04` | **Encumbrance, Mortgage & Financial Schedule** | Encumbrance Certificate periods, active/unreleased mortgages (Sec. 58 TPA), consideration & tax continuity |
+| `05` | **Khata, Revenue Records & Legal Clauses** | A/B/E-Khata analysis, RTC/Pahani, Mutation, DC Land Conversion, BDA/RERA flags, and deed clause summary |
+| `06` | **Litigation, Dispute & Authenticity Forensics** | Litigation/injunction indicators, visual stamp/seal & duplicate page forensics, SHA-256 checksums, document inventory |
+| `07` | **Master Legal Intelligence, Risk Matrix & Decision Verdict** *(Flagship)* | Synthesizes **all cross-document conflicts**, `Master Legal Risk & Contradiction Matrix`, `Decision Telemetry, Financial Liability & Buyer Safeguard Protocol`, pre-token / pre-registration conditions, and Statutory Closing Costs (`Stamp Duty` + `Sec. 194-IA 1% TDS`) |
 
-### Single-Source Multi-Format Exports
-- **PDF Report (`.pdf`):** Institutional ReportLab 10-section dossier with cover page, TOC, and disclaimers.
-- **Excel Workbook (`.xlsx`):** 9-sheet evidence register (`Document_Inventory`, `Ownership_Chronology`, `Financial_EC_Entries`, `Government_Records`, `Geospatial_Findings`, `Risk_Register`, `Missing_Evidence`, `Suitability_Scoring`, `Verification_Checklist`).
-- **Standalone HTML (`.html`)**, **Structured JSON (`.json`)**, and **Chronology CSV (`.csv`)**.
+### Multi-Format Single-Source Exports
+- **Page-1 Master PDF (`reporting/pdf_builder.py`, `reporting/report_generator.py`):** Starts directly on **Page 1** with the **7-Section Master Intelligence Report**, **Section 7 Master Decision Headline**, Executive Property Summary Sheet, all 7 Master Sections, **Statutory Stamp Duty & Sec. 194-IA TDS Schedule**, **Buyer Legal Requisition Notice Draft**, **Source-Linked Verbatim Evidence Register**, analytics SVGs, and the **Complete 15-Section Reference Appendix** + reflowed multilingual page translations. Even direct callers without pre-built `dossier` (including `/api/v1/report/pdf`) auto-generate the complete 7-section + 15-section bundle.
+- **Standalone HTML (`reporting/intelligence_report_engine.py`):** Executive Slate/Seafoam web report featuring sticky-header scrollable tables, Section 7 highlighted master card, Statutory Closing Costs ledger, Verbatim Evidence Register, Legal Requisition draft, and all 15 reference sections.
+- **Excel Workbook (`.xlsx`):** 9-sheet formatted evidence register (`Document_Inventory`, `Ownership_Chronology`, `Financial_EC_Entries`, `Government_Records`, `Error_Audit_Findings`, `Risk_Register`, `Missing_Evidence`, `Closing_Action_Plan`, `Verification_Checklist`).
+- **Structured JSON (`.json`)** and **Chronology Events CSV (`.csv`)**.
+
+---
+
+## Multilingual Translation & Multi-Document Workspace
+
+- **55/45 Synchronized Document Viewer & Atomic Multi-Document Switcher (`app_pages/document_analysis.py`, `utils/ui_helpers.py`):**
+  - Top **Active Document (`N uploaded`)** and **Display & Translate Language** bar synchronized atomically via Streamlit `on_change` callbacks and document-signature state resets (`_pm_da_doc_sig`, `doc_viewer_doc_sel`) across metric cards, category warnings, the annotated viewer, and all 6 inspection tabs (`Ownership`, `Property Details`, `Document Analysis`, `Verification`, `Translation`, `AI Assistant`).
+- **Complete 6-Language & Cross-Script Translation Engine (`nlp/translator.py`):**
+  - **Foreign-Script Names Never Left Untranslated:** Translates Kannada/Indic party names and addresses into readable English (e.g., `ಶ್ರೀ ಮಂಜುನಾಥ್ ಕೆ. ಎಸ್. ಬಿನ್ ರಾಮಚಂದ್ರಪ್ಪ` → `Sri Manjunath K. S. S/o Ramachandrappa`) and across Indic scripts (preserving Brahmi vowel lengths directly between Kannada, Hindi, Tamil, Telugu, and Malayalam) even when alphanumeric IDs/survey numbers remain protected.
+  - **Full Table & Sentence Translation:** `translate_table_rows()` translates non-ASCII Indic cells into English cleanly alongside full Indic-to-Indic table localization.
+  - **High-Speed Streamlit Execution:** Process-wide `@lru_cache(4096)` memoization, O(1) dictionary fast-paths for exact UI labels, pooled `requests.Session` (`1.6s` timeout), a `45s` neural cooldown circuit breaker when external translation endpoints are unreachable, and session-cached per-page translations in the `Translation` tab.
 
 ---
 
@@ -87,16 +98,16 @@ Every investigation, AI summary, and export renders **exactly 10 numbered sectio
 
 - **Coordinate Validator & Reference Provider (`geospatial/geospatial_engine.py`):** Explicitly catches reversed lat/lon (`REVERSED_COORDINATES`), invalid bounds (`INVALID_COORDINATES`), missing coordinates (`MISSING_COORDINATES`), unverified locality-inferred centroids (`CANDIDATE LOCATION — UNVERIFIED`), and GIS offline states without claiming statutory buffer legality.
 - **Temporal & Contradiction Reasoning (`validation/temporal_reasoning.py`):** Audits registration date < execution date sequences, seller continuity across deeds, unreleased mortgages, survey number conflicts, and duplicate-document claims.
-- **100-Point Suitability Engine (`validation/suitability_engine.py`):** Title & Ownership (`25`), Legal & Regulatory (`20`), Financial & Encumbrance (`15`), Environmental & Geospatial (`15`), Documentary Integrity (`10`), Survey & Boundaries (`10`), Litigation & Disputes (`5`), plus non-overridable critical risk rules yielding strictly `PROCEED`, `PROCEED WITH CAUTION`, `DO NOT PROCEED`, or `INSUFFICIENT EVIDENCE`.
+- **100-Point Suitability & Risk Engines (`validation/suitability_engine.py`, `validation/risk_engine.py`):** Evaluates Title & Ownership, Legal & Regulatory, Financial & Encumbrance, Documentary Integrity, Survey & Boundaries, and Litigation & Disputes, applying critical risk rules (`PROCEED`, `PROCEED WITH CAUTION`, `DO NOT PROCEED`, `INSUFFICIENT EVIDENCE`).
 
 ---
 
 ## Synthetic Sample Testing Lab
 
-Watermarked synthetic test bundles (`SAMPLE / NOT VALID FOR LEGAL USE`) stored permanently in `tests/fixtures/property_cases/`:
+Watermarked synthetic test bundles (`SAMPLE / NOT VALID FOR LEGAL USE`) stored in `tests/fixtures/property_cases/`:
 
-- **Case A — GREEN MEADOWS (`case_builder.py` / `POST /api/v1/cases/green_meadows`):** 14 consistent digital records (Mother Deed, 2008 & 2016 Sale Deeds, EC, RTC, MR, A-Khata, Conversion, Layout, Tax Receipts, RERA, NOCs, Survey Sketch) returning high suitability (`>= 85`), clean chronology, and `0` critical overrides.
-- **Case B — LAKEVIEW ENCLAVE (`POST /api/v1/cases/lakeview_enclave`):** Intentionally defective bundle (seller identity conflict, B-Khata/agricultural mismatch, unreleased SBI mortgage, bellandur lake & Rajakaluve overlap, date inversion, conflicting survey & extent, active O.S. suit notice) returning `DO NOT PROCEED`.
+- **Case A — GREEN MEADOWS (`case_builder.py` / `POST /api/v1/cases/green_meadows`):** 14 consistent digital records (Mother Deed, Sale Deeds, EC, RTC, MR, A-Khata, Conversion, Layout, Tax Receipts, Survey Sketch, etc.) returning clean chronology and `0` critical overrides.
+- **Case B — LAKEVIEW ENCLAVE (`POST /api/v1/cases/lakeview_enclave`):** Intentionally defective bundle (seller identity conflict, B-Khata/agricultural mismatch, unreleased SBI mortgage, conflicting survey & extent, active suit notice) returning `DO NOT PROCEED`.
 
 ---
 
@@ -104,8 +115,9 @@ Watermarked synthetic test bundles (`SAMPLE / NOT VALID FOR LEGAL USE`) stored p
 
 | Capability | Status | Notes |
 |---|---|---|
-| Core Python pipeline, 10-section report, 9-sheet XLSX / PDF / HTML / JSON / CSV | **Implemented & Tested** | Pure Python + NumPy + PyMuPDF + ReportLab |
+| Core Python pipeline, 7-Section Master + 15-Section Appendix, Page-1 PDF / HTML / 9-Sheet XLSX / JSON / CSV | **Implemented & Tested** | Pure Python + NumPy + PyMuPDF + ReportLab |
 | Pure-NumPy classifiers (`DeedClassifier`, `LanguageDetector`, `DiscrepancyClassifier`) | **Implemented & Tested** | Versioned in `core/model_registry.py` with zero data leakage |
+| All 20 Streamlit pages + 55/45 synchronized multi-doc viewer & cached 6-language translation | **Implemented & Tested** | Audited cleanly (`0` page exceptions across all 20 pages) |
 | External DL adapters (`LayoutLMv3`, `Legal-BERT`, `IndicBERT`, `BGE-M3`, `YOLO`, `PaddleOCR`) | **Requires external weights & deps** | Honestly flagged `REQUIRES_EXTERNAL_WEIGHTS_AND_DEPS` (`validation_accuracy: null`) |
 | Geospatial screening (`LocalReferenceGeoProvider` + Bengaluru reference lakes/drains) | **Implemented & Tested** | Reference GIS dataset for Bengaluru/Karnataka; nationwide parcels require official GIS data |
 | Government portal integrations (`Bhoomi`, `Kaveri`, `e-Swathu`, `BDA`, `eCourts`) | **Requires official data access** | Public status registry only; no unauthorized scraping |
@@ -117,75 +129,51 @@ Watermarked synthetic test bundles (`SAMPLE / NOT VALID FOR LEGAL USE`) stored p
 
 ```
 Property-Mate/
-├── app.py                              # Unified Streamlit entrypoint, login gateway & navigation
+├── app.py                              # Unified Streamlit entrypoint, frosted Login Gateway & top nav
 ├── config.yaml                         # Runtime settings (ports, timeouts, OCR thresholds)
-├── requirements.txt                    # Python runtime & test dependencies
-├── restart_streamlit.bat               # Windows helper to restart Streamlit cleanly on port 8501
+├── requirements.txt                    # Python 3.13 + Streamlit 1.67+ dependencies
+├── packages.txt                        # Linux apt system packages for Streamlit Cloud (tesseract-ocr + 6 packs, libgl1)
+├── restart_streamlit.bat               # Windows batch helper to restart Streamlit cleanly on port 8501
 ├── Dockerfile                          # Container image with Python 3.13 + multi-script Tesseract OCR
 ├── .streamlit/
-│   └── config.toml                     # Clean White light theme, Times New Roman font & layout padding
+│   └── config.toml                     # Coastal Slate & Seafoam light theme, typography & widget styling
 ├── styles/
-│   └── main.css                        # Light editorial surfaces, sidebar rail & protected Material Icons
+│   └── main.css                        # Responsive layout, scrollable tables, hover/tap NLP popovers & mobile CSS
 │
 ├── api/
 │   └── server.py                       # FastAPI REST service (/health, /api/v1/analyze, /api/v1/report/pdf)
 │
-├── app_pages/                          # 20 Streamlit pages (visible core + hidden compatibility routes)
-│   ├── dashboard.py                    # Upload & Investigate launchpad (10-stage auto-pipeline + tabs)
-│   ├── analysis_report.py              # Complete Reports: 4-tab 27-Section Dossier, 3D analytics & exports
-│   ├── document_analysis.py            # Forensic Viewer: 7-color annotated pages, 8-tab inspector & AI Q&A
+├── app_pages/                          # All 20 Streamlit pages (audited 0 failures)
+│   ├── dashboard.py                    # Upload & Investigate launchpad (multi-file pipeline & quick samples)
+│   ├── analysis_report.py              # Complete Reports: 7-Section Master Intelligence, Closing Costs, Evidence & Exports
+│   ├── document_analysis.py            # Forensic Viewer: Top multi-doc switcher, 4-color highlights, 6 tabs & cached translation
 │   ├── property_intelligence.py        # 3D Knowledge Hub: 3D evidence, spatial parcel, Sec. 58 & 12 engines
 │   ├── ai_assistant.py                 # Hybrid RAG AI Legal Assistant
 │   ├── language_centre.py              # Full-report Indic translation & legal glossary
 │   ├── security_audit.py               # Integrity screening, consent & SHA-256 audit log viewer
 │   ├── lawyer_review.py                # Human advocate side-by-side verification & corrections
-│   ├── admin_panel.py                  # User/role administration (Enterprise Admin)
+│   ├── admin_panel.py                  # User/role/owner-permission administration (Enterprise Admin)
 │   └── [home.py, chronology.py, record_comparison.py, document_manager_page.py,
 │        my_properties.py, portfolio.py, analytics.py, evaluation_benchmark.py,
 │        client_management.py, team_collaboration.py, settings.py]
 │
 ├── components/                         # UI theming, 3D login backdrop, Plotly 3D graphs & charts
-│   ├── theme.py
-│   ├── login_gateway.py
-│   ├── charts.py
-│   ├── graph_3d.py
-│   └── property_3d.py
-│
-├── core/                               # Auth, RBAC, config, RAG privacy, workflow orchestration
-│   ├── authentication.py
-│   ├── config.py
-│   ├── document_manager.py
-│   ├── integrity_screener.py
-│   ├── knowledge_graph.py
-│   ├── model_registry.py
-│   ├── privacy_manager.py
-│   ├── rbac.py
-│   ├── session_manager.py
-│   ├── summary_builder.py
-│   └── workflow_manager.py
-│
+├── core/                               # Auth, RBAC, config, RAG privacy, workflow orchestration & model registry
 ├── database/                           # SQLite auth/settings/audit persistence + Pydantic dossier models
-│   ├── db.py
-│   ├── dossier_models.py
-│   ├── models.py
-│   ├── user_repository.py
-│   └── workspace_repository.py
-│
 ├── document_rules/                     # 9 category validation rule modules
-│   ├── affidavit.py, ec.py, gift_deed.py, khata.py, mother_deed.py,
-│   └── partition_deed.py, release_deed.py, rtc.py, sale_deed.py
-│
 ├── evaluation/                         # 26-case held-out benchmark suite & leakage evaluator
+├── geospatial/                         # Coordinate validator & reference screening engine
 ├── legal_knowledge/                    # 12 domain engines, Hybrid BM25+TF-IDF+KG RAG, TPA/RERA references
 ├── models/                             # Calibrated pure-NumPy JSON weights + SHA-256 manifest
-├── nlp/                                # Multi-script NER, classifier, date/survey extractors, translator
-├── ocr/                                # PyMuPDF + optional Tesseract OCR + 7-color bbox renderer
+├── nlp/                                # Multi-script NER, classifier, date/survey extractors, fast translator
+├── ocr/                                # PyMuPDF + optional Tesseract OCR + 4-color semantic bbox renderer
 ├── preprocessing/                      # Document vision (blur, stamps/seals/sig, tables), enhancement, layout
-├── reporting/                          # 10-Section dossier builder, 7-color annotations, ReportLab PDF, 9-sheet XLSX
+├── reporting/                          # 7-Section & 15-Section builders, Page-1 PyMuPDF PDF, HTML, 9-sheet XLSX
 ├── training/                           # Corpora, pure-NumPy Softmax + TF-IDF trainer, zero-leakage check
-├── utils/                              # Chatbot UI, file/text helpers
+├── utils/                              # Synchronized document viewer, NLP tooltip helpers, cached UI utilities
 ├── validation/                         # Discrepancy engine, evidence citation gate, 100-pt suitability & temporal reasoning
-├── tests/                              # 64 automated tests across 13 test files + synthetic property_cases fixtures
+├── web/                                # Companion Next.js 15 App Router UI + Leaflet GIS map
+├── tests/                              # 73 automated tests across 14 test modules + synthetic property_cases fixtures
 └── data/                               # Runtime SQLite (auth/settings/audit only) & purged tmp workspace
 ```
 
@@ -193,7 +181,7 @@ Property-Mate/
 
 ## Language Support (Zero Script Mixing)
 
-Property-Mate supports **6 Indian languages** with full native script and numeral normalization (plus expandable architecture):
+Property-Mate supports **6 Indian languages** with full native script and numeral normalization:
 
 | Language | Script | Unicode Range | Numeral Set |
 |---|---|---|---|
@@ -220,9 +208,17 @@ All 3 local ML models run cleanly in **pure NumPy** (`models/*.json`) with zero 
 |---|---|---|---|---|---|---|
 | **DeedClassifier** (28 classes, 12,000 TF-IDF features) | `models/deed_classifier_weights.json` | 990 | **100.0%** *(5-fold CV: 100.0%)* | **100.0%** *(CV: 100.0%)* | `0.35` | `0.000035` |
 | **LanguageDetector** (6 languages, 4,500 features) | `models/language_detector_weights.json` | 186 | **100.0%** | **100.0%** | `0.35` | `0.0000` |
-| **DiscrepancyClassifier** (6 classes, 12 tabular features) | `models/discrepancy_classifier_weights.json` | 360 | **98.61%** *(train: 99.65%)* | **98.72%** | `0.35` | `0.0096` |
+| **DiscrepancyClassifier** (6 classes, 12 tabular features) | `models/discrepancy_classifier_weights.json` | 360 | **100.0%** | **100.0%** | `0.35` | `0.003048` |
 
-- **Zero Data-Leakage Audit:** `deed_corpus` (990 train / 26 eval) and `language_corpus` (186 train / 26 eval) verified at `0` exact overlaps and `0` near-duplicate overlaps (Jaccard threshold `0.85`). Held-out 26-case benchmark evaluation measures **100.0% Category Acc**, **100.0% Language Acc**, **100.0% Entity F1**, **0.0 Discrepancy FPR**, and **100.0% Citation Correctness**.
+### Independent 26-Case Held-Out Evaluation (`evaluation/evaluator.py`)
+- **Zero Data-Leakage Audit:** `deed_corpus` (990 train / 26 eval) and `language_corpus` (186 train / 26 eval) verified at `0` exact overlaps and `0` near-duplicate overlaps (Jaccard threshold `0.85`).
+- **Overall Empirical Results Across All 6 Languages:**
+  - **Category Accuracy:** `100.0%` (`1.0`) · **Classification Macro-F1:** `100.0%` (`1.0`)
+  - **Language Accuracy:** `100.0%` (`1.0`)
+  - **Field Exact Match:** `100.0%` (`1.0`) · **Entity F1:** `100.0%` (`1.0`)
+  - **Discrepancy TPR:** `100.0%` (`1.0`) · **Discrepancy FPR:** `0.0%` (`0.0`)
+  - **Citation Correctness:** `100.0%` (`1.0`) · **Unsupported Claims:** `0`
+  - **Digital Text / Noise Degradation:** `0.0009` avg CER · `0.0061` avg WER *(local Tesseract off; Docker/Streamlit Cloud install Tesseract language packs automatically via `packages.txt`)*
 - Retrain weights anytime: `python training/train_models.py`
 
 ---
@@ -231,14 +227,15 @@ All 3 local ML models run cleanly in **pure NumPy** (`models/*.json`) with zero 
 
 - **Authentication & Recovery (`core/authentication.py`):**
   - **Argon2id** password hashing (`PBKDF2-HMAC-SHA256` fallback).
+  - **Owner Permission Gate:** New accounts require an Owner Invite Code or explicit administrator approval before activation.
   - **Brute-force rate limiting:** `5` failed attempts within a 300s window triggers a `60s` cooldown across both known and unknown accounts.
   - **Verified Password Recovery (`reset_password_verified`):** Validates registered full name before resetting credentials.
   - **No "Remember Me":** Idle sessions expire automatically (`session_timeout_minutes: 30` default in `config.yaml`) and purge temporary uploaded artifacts on expiry, logout, or report download.
 - **Data Isolation (`database/`):** SQLite stores **only** authentication records, user settings, workspace metadata, and a **SHA-256 hash-chained audit ledger**; uploaded document bytes never persist to SQLite.
-- **Cloud AI Opt-Out by Default:** External translation/cloud AI stays disabled unless explicitly consented by the user.
+- **Cloud AI Opt-Out by Default:** External AI synthesis remains off unless explicitly consented (`external_ai_consent=False`).
 - **6 RBAC Roles (`core/rbac.py`):** `customer`, `owner` (`Property Owner`), `lawyer`, `consultant`, `builder`, `enterprise_admin`.
 
-*(Local evaluation sandbox accounts shown inside the Login UI's collapsible Security Architecture & Demo Accounts section: `demo_user`, `lawyer_demo`, `enterprise_demo`, `admin`.)*
+*(Local evaluation demo accounts shown inside the Login UI's collapsible Access Guide: `demo_user`, `lawyer_demo`, `enterprise_demo`, `admin`.)*
 
 ---
 
@@ -248,7 +245,7 @@ All 3 local ML models run cleanly in **pure NumPy** (`models/*.json`) with zero 
 - **Python 3.11+** (verified on **Python 3.13.18**)
 - **Tesseract OCR** *(optional for digital PDFs/DOCX; required with `eng`, `kan`, `hin`, `tam`, `tel`, `mal` language data for raster scan images)*
 
-### Setup & Launch (LEGIT AI Next.js + FastAPI + Streamlit)
+### Local Launch
 
 ```bash
 # 1. Install Python dependencies
@@ -257,33 +254,21 @@ pip install -r requirements.txt
 # 2. (Optional) Re-train local JSON ML weights
 python training/train_models.py
 
-# 3. Configure optional external LLM provider in server environment (for General Intelligence synthesis)
-#    Supported: LEGIT_AI_PROVIDER=gemini|openai|anthropic|ollama
-#    GEMINI_API_KEY=... | OPENAI_API_KEY=... | ANTHROPIC_API_KEY=... | OLLAMA_BASE_URL=http://127.0.0.1:11434
-
-# 4. Start FastAPI REST + SSE Streaming API (port 8010)
-uvicorn api.server:app --host 127.0.0.1 --port 8010
-
-# 5. Start LEGIT AI Next.js Frontend (port 3000)
-cd web
-npm install
-npm run build
-npm run start
-
-# 6. Start Classic Streamlit Enterprise App (port 8501)
+# 3. Start Streamlit Enterprise App (port 8501)
 streamlit run app.py --server.port 8501 --server.headless true
 ```
 
-On Windows, you can also run `restart_streamlit.bat` for the Streamlit UI, and Node.js LTS is available under `C:\Users\pavan\.gemini\antigravity\scratch\nodejs` (`npm.cmd run build` / `npm.cmd run start`).
+On Windows PowerShell inside the project folder (`C:\Users\pavan\.gemini\antigravity\scratch\Property-Mate`):
+
+```powershell
+.\restart_streamlit.bat
+```
+
+*(Note: in PowerShell 5.1, use `;` rather than `&&` if chaining commands.)*
 
 ---
 
 ## FastAPI REST Service & LEGIT AI Web Platform
-
-- **Public LEGIT AI Gateway:** `http://localhost:3000` (`web/src/app/page.tsx`) — Next.js 15 App Router Clean White & Warm Alabaster UI + live SSE prompt console.
-- **LEGIT AI Conversational Workspace:** `http://localhost:3000/workspace` (`web/src/app/workspace/page.tsx`) — Focused 6-item navigation (`Home`, `Investigate Property`, `Intelligence Reports`, `Document Library`, `LEGIT AI`, `Security & Account`), Leaflet `PropertyGeoMap` interactive GIS screening map, 100-point suitability ledger, 1-click synthetic test runners (`GREEN MEADOWS` / `LAKEVIEW ENCLAVE`), and strict **10-Section `DossierViewer`**.
-- **Auth Gateway:** `http://localhost:3000/auth` — Argon2id sign in, registration, and verified password recovery.
-- **Classic Streamlit Suite:** `http://localhost:8501` — Clean White compatibility workspace backed by the exact same 10-section report and geospatial/suitability engines.
 
 Start the shared API adapter ([`api/server.py`](api/server.py)) with Uvicorn:
 
@@ -291,28 +276,32 @@ Start the shared API adapter ([`api/server.py`](api/server.py)) with Uvicorn:
 uvicorn api.server:app --host 127.0.0.1 --port 8010
 ```
 
+Companion Next.js 15 frontend (`web/`):
+- **Public LEGIT AI Gateway:** `http://localhost:3000` (`web/src/app/page.tsx`)
+- **LEGIT AI Workspace:** `http://localhost:3000/workspace` (`web/src/app/workspace/page.tsx`) — Interactive Leaflet `PropertyGeoMap`, 100-point suitability ledger, and report viewer.
+
 | Method | Endpoint | Purpose |
 |---|---|---|
 | `GET` | `/health` | Service health check (`{"status": "ok", "service": "property-mate", "central_ai": "LEGIT AI"}`) |
-| `GET` | `/api/v1/models/registry` | Honest versioned model registry (`ACTIVE_LOCAL` + external DL status) |
+| `GET` | `/api/v1/models/registry` | Honest versioned model registry (`ACTIVE_VERIFIED` + external DL status) |
 | `GET/POST` | `/api/v1/geospatial/integrations` & `/evaluate` | Government portal registry & coordinate/screening evaluation |
 | `GET` | `/api/v1/legit/capabilities` | Answer modes, language engine & configured LLM provider status |
 | `POST` | `/api/v1/legit/public-ask` / `/stream` | Rate-limited public LEGIT AI query & SSE streaming |
 | `POST` | `/api/v1/auth/login` / `/register` / `/recover` | Argon2id authentication, Bearer + CSRF tokens, lockout |
 | `GET/POST/PATCH/DELETE` | `/api/v1/conversations` | Tenant-isolated conversation search, rename, consent & deletion |
 | `POST/PUT` | `/api/v1/conversations/{id}/stream` | SSE token streaming, citations, edit-and-regenerate & geo/suitability payloads |
-| `GET/POST/DELETE` | `/api/v1/investigations` & `/cases/{name}` | Malware-scanned uploads, Green Meadows / Lakeview Enclave cases & 10-Section Report |
+| `GET/POST/DELETE` | `/api/v1/investigations` & `/cases/{name}` | Malware-scanned uploads, Green Meadows / Lakeview Enclave cases & Investigation Dossier |
 | `POST/GET` | `/api/v1/jobs/investigate` & `/jobs` | SQLite-backed durable asynchronous document investigation jobs |
 | `GET` | `/api/v1/investigations/{id}/export/{fmt}` | Export `pdf`, `xlsx` (9 sheets), `html`, `json`, or `csv` |
-| `POST` | `/api/v1/analyze` & `/api/v1/report/pdf` | Stateless multipart extraction & binary `application/pdf` report |
+| `POST` | `/api/v1/analyze` & `/api/v1/report/pdf` | Stateless multipart extraction & binary `application/pdf` 7-Section Master Dossier |
 
-*(See [`API_DOCUMENTATION.md`](API_DOCUMENTATION.md) for payload fields and conventions.)*
+*(See [`API_DOCUMENTATION.md`](API_DOCUMENTATION.md) for payload schemas and conventions.)*
 
 ---
 
 ## Testing
 
-Run the full unit, ML pipeline, privacy, geospatial, suitability, reporting, and headless Streamlit `AppTest` suite from the repository root:
+Run the full automated suite from the repository root (`73` tests across all 14 test files, plus 20-page end-to-end UI smoke audit):
 
 ```powershell
 # Windows PowerShell
@@ -320,17 +309,31 @@ $env:PYTHONPATH = "."
 python -m pytest tests -v -p no:cacheprovider --rootdir=.
 ```
 
-See the pytest summary across all 13 test modules (`64` test cases including synthetic `GREEN MEADOWS` vs `LAKEVIEW ENCLAVE` quality gates, coordinate validation edge cases, model registry honesty checks, 10-section dossier & 9-sheet `.xlsx` exports).
+Latest verified run: **`73 passed, 1 warning`** in `pytest` (`StarletteDeprecationWarning` from `fastapi/testclient.py`) and **`0` exceptions** across all 20 Streamlit pages (`AppTest`).
 
 ---
 
-## Deployment
+## Deployment (Streamlit Cloud, Local Windows & Docker)
 
-Build and run with Docker (includes Python 3.13 + Tesseract OCR packs for `eng`, `kan`, `hin`, `tam`, `tel`, `mal` and exposes ports `8501` and `8000`):
+### 1. Streamlit Community Cloud (Recommended One-Click Cloud Hosting)
+The repository includes both `requirements.txt` and `packages.txt` (multi-language Tesseract OCR packs + `libgl1`) ready for Streamlit Cloud:
+1. Open [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub.
+2. Click **Create app** -> **Deploy a public app from GitHub**.
+3. Select repository **`pavansubramani7-max/Property-Mate`**, branch **`main`**, and main file **`app.py`**.
+4. Click **Deploy**.
 
+### 2. Local Windows Server
+Run inside the repository directory:
+```powershell
+.\restart_streamlit.bat
+```
+Access the live app at `http://localhost:8501`.
+
+### 3. Docker Container
+Includes Python 3.13 + Tesseract OCR packs (`eng`, `kan`, `hin`, `tam`, `tel`, `mal`) and exposes ports `8501` and `8000`:
 ```bash
-docker build -t property-mate .
-docker run -p 8501:8501 property-mate
+docker build -t property-mate:latest .
+docker run -p 8501:8501 property-mate:latest
 ```
 
 See [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md) for production reverse-proxy, TLS, and environment configuration.
@@ -341,8 +344,8 @@ See [`DEPLOYMENT_GUIDE.md`](DEPLOYMENT_GUIDE.md) for production reverse-proxy, T
 
 | Version | Highlights |
 |---|---|
-| **Enterprise Clean White Edition** *(Current)* | Clean white `#FFFFFF` institutional UI + dark slate typography + antique gold accents · Times New Roman throughout with protected Material Icons · Light-mode 3D canvas architectural backdrop (`0.78` login / `0.11` watermark) & light-mode Plotly 3D graphs · Tabbed Login Gateway (`Sign in`, `Create account`, `Reset password`) + verified recovery · Focused sidebar (`visibility="hidden"` compatibility routes) · Full-width 4-tab 27-Section Dossier (`PDF` / `XLSX` / `HTML` / `JSON` / `CSV`) · 12-Category Risk Engine · 7-color event highlight boxes & underlines · `60/60` pytest tests passing |
-| **v3.0.1** | Universal 5-script Indic glyph-spacing repair, PDF table-cell extraction, receipt-code date guard, `52/52` tests |
+| **v3.2 — Executive 7-Section Master & Cloud Edition** *(Current)* | Coastal Slate & Seafoam Mint theme (`#131B2B · #2F4A63 · #5B91A3 · #CFEAE0`) · Centered frosted Login card without privacy banner clutter · **7-Section Master Intelligence Report** with flagship **Section 7 Master Synthesis & Decision Verdict** placed front-and-center on **Page 1** of exported PDF & HTML reports + Statutory Stamp Duty / 1% TDS ledger + 15-Section Appendix · Atomic top multi-doc switcher in Document Analysis + `ⓘ Learn` concept tooltips · Fast cached 6-language translation forcing full Kannada/Indic name translation into English & cross-Indic scripts (`@lru_cache(4096)` + `1.6s` pooled session + `45s` neural circuit breaker) · Fixed `ClauseMatch` 3D graph attribute & PDF CSS warnings · `73/73` pytest tests & `20/20` Streamlit pages verified |
+| **v3.0.1** | Universal 5-script Indic glyph-spacing repair, PDF table-cell extraction, receipt-code date guard |
 | **v3.0.0** | Pure-NumPy ML training pipeline (zero SciPy DLL), boundary-aware discrepancy classifier, 26-case zero-leakage evaluation |
 | **v2.x / v1.0** | Unified multi-role platform, FastAPI backend, hybrid RAG, Document Vision, 3D Digital Twin, 6 Indic languages |
 
