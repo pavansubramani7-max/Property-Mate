@@ -20,7 +20,7 @@ if not session_res or not session_res.documents:
 risk_index = session_res.risk_index or compute_property_evidence_risk_index(session_res)
 
 m1, m2, m3, m4 = st.columns(4)
-m1.metric("Property Evidence Risk Index", f"{risk_index.overall_score:.0f}/100", delta=risk_index.risk_band, delta_color="inverse", border=True, height="stretch")
+m1.metric("Evidence Risk Profile", risk_index.risk_band, delta=f"{len(risk_index.factors)} flagged", delta_color="inverse", border=True, height="stretch")
 m2.metric("Documents", str(len(session_res.documents)), border=True, height="stretch")
 m3.metric("Risk Factors Flagged", str(len(risk_index.factors)), border=True, height="stretch")
 m4.metric(
@@ -56,11 +56,17 @@ with c1:
     st.subheader("Entities, surveys & clauses extracted")
     st.bar_chart(df, x="Document", y=["Entities", "Surveys", "Clauses"], alt="Entities, surveys, and clauses extracted per document")
 with c2:
-    st.subheader("Property Evidence Risk Index by Category")
-    risk_df = pd.DataFrame(
-        [{"Category": k, "Risk Score": v} for k, v in risk_index.category_scores.items()]
-    )
-    st.bar_chart(risk_df, x="Category", y="Risk Score", alt="Property Evidence Risk Index category scores")
+    st.subheader("Evidence Signals Flagged by Domain")
+    if risk_index.factors:
+        cat_counts = (
+            pd.DataFrame([f.model_dump() for f in risk_index.factors])
+            .groupby("category", as_index=False)
+            .size()
+            .rename(columns={"category": "Domain", "size": "Signals Flagged"})
+        )
+        st.bar_chart(cat_counts, x="Domain", y="Signals Flagged", alt="Evidence signals flagged by domain")
+    else:
+        st.success("Zero discrepancy or risk signals flagged across uploaded records.")
 
 if risk_index.factors:
     sev_counts = (

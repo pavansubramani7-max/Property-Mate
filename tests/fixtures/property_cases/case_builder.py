@@ -292,7 +292,7 @@ def materialize_all_synthetic_cases() -> Dict[str, List[Path]]:
                         "case_name": case_slug,
                         "documents_count": len(res.documents),
                         "survey_numbers": rep["executive_summary"]["property_identity"],
-                        "coordinates": rep["geospatial"]["coordinates"],
+                        "findings_count": len(rep.get("all_findings", [])),
                     },
                     indent=2,
                 ),

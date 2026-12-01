@@ -11,19 +11,19 @@ def render_enterprise_logo_html() -> str:
         <svg viewBox="0 0 64 64" width="52" height="52" fill="none" xmlns="http://www.w3.org/2000/svg">
           <defs>
             <linearGradient id="pmGoldGrad" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#D4AF37"/>
-              <stop offset="50%" stop-color="#9E7316"/>
-              <stop offset="100%" stop-color="#704E09"/>
+              <stop offset="0%" stop-color="#14B8A6"/>
+              <stop offset="50%" stop-color="#0F766E"/>
+              <stop offset="100%" stop-color="#0F5B57"/>
             </linearGradient>
           </defs>
           <path d="M32 4L56 14V31C56 45.8 45.7 56.8 32 60C18.3 56.8 8 45.8 8 31V14L32 4Z"
-                fill="rgba(184,134,11,0.10)" stroke="url(#pmGoldGrad)" stroke-width="2.3"/>
+                fill="rgba(15,118,110,0.12)" stroke="url(#pmGoldGrad)" stroke-width="2.3"/>
           <path d="M22 44V23L32 17L42 23V44" stroke="url(#pmGoldGrad)" stroke-width="2.1" stroke-linejoin="round"/>
-          <path d="M32 17V44" stroke="#7C580B" stroke-width="1.6" stroke-opacity="0.85"/>
-          <path d="M16 44V29L22 26" stroke="#2563EB" stroke-width="1.6" stroke-opacity="0.9"/>
-          <path d="M48 44V29L42 26" stroke="#2563EB" stroke-width="1.6" stroke-opacity="0.9"/>
+          <path d="M32 17V44" stroke="#0F5B57" stroke-width="1.6" stroke-opacity="0.85"/>
+          <path d="M16 44V29L22 26" stroke="#0D9488" stroke-width="1.6" stroke-opacity="0.9"/>
+          <path d="M48 44V29L42 26" stroke="#0D9488" stroke-width="1.6" stroke-opacity="0.9"/>
           <line x1="14" y1="44" x2="50" y2="44" stroke="url(#pmGoldGrad)" stroke-width="1.9"/>
-          <circle cx="32" cy="12" r="2.3" fill="#9E7316"/>
+          <circle cx="32" cy="12" r="2.3" fill="#0F766E"/>
         </svg>
       </div>
       <div>
@@ -62,19 +62,19 @@ def render_left_brand_column_html() -> str:
 
 
 def render_privacy_shield_banner_html() -> str:
-    """Compact security shield verification bar."""
+    """Compact advanced zero-retention & owner-gated privacy verification shield."""
     return """
     <div class="pm-privacy-banner">
       <div class="pm-shield-pulse" aria-hidden="true">
         <svg viewBox="0 0 36 36" width="26" height="26" fill="none" xmlns="http://www.w3.org/2000/svg">
           <path d="M18 3L31 8.5V17.5C31 25.4 25.4 31.4 18 33.2C10.6 31.4 5 25.4 5 17.5V8.5L18 3Z"
-                fill="rgba(212,175,55,0.18)" stroke="#D4AF37" stroke-width="1.9"/>
-          <path d="M13 18.2L16.4 21.6L23.5 14.5" stroke="#7C580B" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                fill="rgba(15,118,110,0.14)" stroke="#0F766E" stroke-width="1.9"/>
+          <path d="M13 18.2L16.4 21.6L23.5 14.5" stroke="#0F5B57" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
       </div>
       <div>
         <div class="pm-privacy-title">Your Privacy. Our Priority.</div>
-        <div class="pm-privacy-sub">Argon2id Hashing · 5-Attempt Lockout · SHA-256 Audit Chain</div>
+        <div class="pm-privacy-sub">Owner-Gated Registration · Argon2id · Zero-Retention Temp Vault · SHA-256 Audit Chain</div>
       </div>
     </div>
     """
@@ -99,9 +99,9 @@ def render_3d_architectural_showcase_html(*, ambient: bool = False) -> str:
     height: 100vh;
     overflow: hidden;
     background:
-      radial-gradient(ellipse 68% 60% at 32% 45%, rgba(184, 134, 11, 0.08) 0%, transparent 62%),
-      radial-gradient(ellipse 52% 48% at 78% 25%, rgba(37, 99, 235, 0.05) 0%, transparent 58%),
-      linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 55%, #FFFFFF 100%);
+      radial-gradient(ellipse 68% 60% at 32% 45%, rgba(15, 118, 110, 0.10) 0%, transparent 62%),
+      radial-gradient(ellipse 52% 48% at 78% 25%, rgba(20, 184, 166, 0.08) 0%, transparent 58%),
+      linear-gradient(180deg, #FFFFFF 0%, #F2FAF8 55%, #FFFFFF 100%);
   }}
   canvas#pmBgCanvas {{
     width: 100vw;

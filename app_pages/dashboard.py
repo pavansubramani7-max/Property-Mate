@@ -79,7 +79,7 @@ with st.container(border=True):
         open_existing_clicked = False
         if session_res and session_res.documents:
             open_existing_clicked = st.button(
-                "Open Active 10-Section Report",
+                "Open Active 15-Section Report",
                 icon=":material/picture_as_pdf:",
                 key="dash_report_btn",
             )
@@ -115,7 +115,7 @@ with st.container(border=True):
                 st.session_state.pm_verification_session = res
                 st.session_state.pm_active_doc_index = 0
                 st.session_state.pm_active_page_num = 1
-                st.write("9–10. Compiling complete 27-Section Property Intelligence Dossier...")
+                st.write("9–15. Compiling complete 15-Section Property Intelligence Report...")
                 st.session_state.pm_investigation_dossier = build_25_section_investigation_dossier(
                     res, lawyer_reviews=ws_repo.list_lawyer_reviews(ws_id)
                 )
@@ -123,7 +123,7 @@ with st.container(border=True):
                 for d in res.documents:
                     ws_repo.record_document_index(ws_id, user.username, d.filename, d.selected_category, d.primary_language, d.page_count)
                 ws_repo.log_audit(user.username, user.role.value, "DOCUMENTS_ANALYSED", ws_id, f"count={len(res.documents)}")
-                st_box.update(label="27-Section Property Intelligence Report Ready!", state="complete")
+                st_box.update(label="15-Section Property Intelligence Report Ready!", state="complete")
                 for w in warns:
                     st.warning(w, icon=":material/warning:")
                 st.switch_page("app_pages/analysis_report.py")

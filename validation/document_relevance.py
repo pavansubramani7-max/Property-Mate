@@ -188,25 +188,30 @@ def compare_related_documents(
     if len(norm_sets) >= 2:
         overlap = set.intersection(*norm_sets)
         fuzzy_link: List[str] = []
-        if not overlap:
-            base_names = list(norm_sets[0])
-            for other_set in norm_sets[1:]:
-                for n1 in base_names:
-                    for n2 in other_set:
-                        if fuzz.token_sort_ratio(n1, n2) >= 85.0:
-                            fuzzy_link.append(f"{n1} ~ {n2}")
-        if overlap:
-            findings.append(
-                CrossDocumentFinding(
-                    identifier_type="Party / owner names",
-                    values_by_document=names_by_doc,
-                    status=StatusIndicator.EXTRACTED_CHECKED,
-                    classification="Verified match",
-                    confidence=0.93,
-                    summary="Common party/owner name(s) connect the uploaded documents.",
-                )
-            )
-        elif fuzzy_link:
+        # Check for spelling variations across documents (strictly different strings n1 != n2)
+        for idx_i in range(len(norm_sets)):
+            for idx_j in range(idx_i + 1, len(norm_sets)):
+                for n1 in norm_sets[idx_i]:
+                    for n2 in norm_sets[idx_j]:
+                        if n1 != n2 and 82.0 <= fuzz.token_sort_ratio(n1, n2) < 100.0:
+                            pair = f"{n1} ~ {n2}"
+                            if pair not in fuzzy_link:
+                                fuzzy_link.append(pair)
+
+        # Verify connected chain of exact party matches across all documents with names
+        chain_connected = bool(overlap)
+        if not chain_connected:
+            visited = {0}
+            queue = [0]
+            while queue:
+                cur_i = queue.pop(0)
+                for nxt_j in range(len(norm_sets)):
+                    if nxt_j not in visited and (norm_sets[cur_i] & norm_sets[nxt_j]):
+                        visited.add(nxt_j)
+                        queue.append(nxt_j)
+            chain_connected = len(visited) == len(norm_sets)
+
+        if fuzzy_link:
             findings.append(
                 CrossDocumentFinding(
                     identifier_type="Party / owner names",
@@ -215,9 +220,20 @@ def compare_related_documents(
                     classification="Possible match",
                     confidence=0.81,
                     summary=(
-                        f"Probable fuzzy name entity link detected ({'; '.join(fuzzy_link[:3])}); "
-                        "confirm spelling variation across deeds."
+                        f"Probable fuzzy name variation detected ({'; '.join(fuzzy_link[:3])}); "
+                        "confirm spelling consistency across deeds."
                     ),
+                )
+            )
+        elif chain_connected:
+            findings.append(
+                CrossDocumentFinding(
+                    identifier_type="Party / owner names",
+                    values_by_document=names_by_doc,
+                    status=StatusIndicator.EXTRACTED_CHECKED,
+                    classification="Verified match",
+                    confidence=0.93,
+                    summary="Common / chained party & owner names cleanly connect the uploaded documents.",
                 )
             )
         else:

@@ -1,6 +1,6 @@
 {
   "schema_version": "3.0.0",
-  "trained_at_utc": "2026-11-30T11:49:17.545556+00:00",
+  "trained_at_utc": "2026-12-01T05:04:55.929386+00:00",
   "seed": 42,
   "runtime_backend": "pure_numpy_2.5.5_zero_scipy",
   "zero_leakage_audit": {
@@ -71,18 +71,18 @@
     "discrepancy_classifier": {
       "version": "3.0.0",
       "weights_file": "discrepancy_classifier_weights.json",
-      "sha256": "e7d72558d13b05f8999a454b9f934df85cde22b7e6b254c69398b407074a5fd1",
+      "sha256": "ba1c979f34839e9b0cb88d883775eb5ded95ade9a6d3c4df4626a5a34a62beae",
       "metrics": {
         "num_samples_total": 360,
         "num_train": 288,
         "num_val": 72,
         "num_classes": 6,
-        "train_accuracy": 0.9965,
-        "val_accuracy": 0.9861,
-        "val_macro_f1": 0.9872,
-        "brier_score": 0.009033,
-        "ece_before_calibration": 0.028478,
-        "ece_after_calibration": 0.009637,
+        "train_accuracy": 1.0,
+        "val_accuracy": 1.0,
+        "val_macro_f1": 1.0,
+        "brier_score": 0.000719,
+        "ece_before_calibration": 0.014482,
+        "ece_after_calibration": 0.003048,
         "temperature": 0.35
       }
     }

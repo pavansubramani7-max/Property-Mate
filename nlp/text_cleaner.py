@@ -121,6 +121,11 @@ _KN_BROKEN_WORD_SUBS = [
     (re.compile(r"ತಂ\s*ದೆ"), "ತಂದೆ"),
     (re.compile(r"ದಿ\s*ವಂ\s*ಗ\s*ತ"), "ದಿವಂಗತ"),
     (re.compile(r"ಮೂ\s*ಲ\s*ತಃ"), "ಮೂಲತಃ"),
+    (re.compile(r"ಹೋ\s*ಬ\s*ಳಿ"), "ಹೋಬಳಿ"),
+    (re.compile(r"ತಾ\s*ಲ್ಲೂ\s*ಕು"), "ತಾಲ್ಲೂಕು"),
+    (re.compile(r"ಜಿ\s*ಲ್ಲೆ"), "ಜಿಲ್ಲೆ"),
+    (re.compile(r"ಉಪ\s*ನೋಂ\s*ದ\s*ಣಿ"), "ಉಪನೋಂದಣಿ"),
+    (re.compile(r"ನೋಂ\s*ದ\s*ಣಾ\s*ಧಿ\s*ಕಾ\s*ರಿ"), "ನೋಂದಣಾಧಿಕಾರಿ"),
 ]
 
 _ANY_INDIC_RE = re.compile(r"[\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F]")
@@ -211,11 +216,15 @@ def _repair_script_line(line: str, spec) -> str:
 
 
 def repair_indic_pdf_spacing(text: str) -> str:
-    """Heal broken mid-word syllable spaces produced by PDF glyph extraction across all 5 Indic scripts."""
-    if not text or not _ANY_INDIC_RE.search(text):
-        return text or ""
+    """Heal broken mid-word syllable spaces and duplicate combining marks from PDF glyph extraction."""
+    if not text:
+        return ""
+    cleaned = _DUP_INDIC_MARKS_RE.sub(r"\1", unicodedata.normalize("NFC", text))
+    cleaned = cleaned.replace("\u200b", "")
+    if not _ANY_INDIC_RE.search(cleaned):
+        return cleaned
     out_lines: list[str] = []
-    for ln in text.splitlines():
+    for ln in cleaned.splitlines():
         if _ANY_INDIC_RE.search(ln):
             for spec in _COMPILED_SPECS:
                 if spec[2].search(ln):

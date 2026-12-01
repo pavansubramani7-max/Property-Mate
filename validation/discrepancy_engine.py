@@ -163,7 +163,17 @@ def classify_finding(finding: SpellingFinding, page_ocr_confidence: float = 100.
             )
         return finding
 
-    if ftype in {"extent_inconsistency", "date_inconsistency", "boundary_mismatch", "category_mismatch"}:
+    if ftype in {
+        "extent_inconsistency",
+        "date_inconsistency",
+        "boundary_mismatch",
+        "category_mismatch",
+        "litigation_notice",
+        "regulatory_classification_flag",
+        "encumbrance_flag",
+        "party_conflict",
+        "amount_inconsistency",
+    }:
         finding.discrepancy_classification = "Discrepancy detected"
         finding.calibrated_confidence = calibrated_discrepancy_probability(
             fuzzy_similarity_0_100=55.0,

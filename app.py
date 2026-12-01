@@ -50,9 +50,41 @@ if current_user is None:
           [data-testid="stMainBlockContainer"] {
             position: relative !important;
             z-index: 2 !important;
-            max-width: 1260px !important;
+            max-width: 560px !important;
             margin: 0 auto !important;
-            padding: 2.5rem 2rem 2rem 2rem !important;
+            padding: 2.2rem 1.4rem 2rem 1.4rem !important;
+          }
+          [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlockBorderWrapper"] > div {
+            background: rgba(255, 255, 255, 0.90) !important;
+            backdrop-filter: blur(18px) !important;
+            -webkit-backdrop-filter: blur(18px) !important;
+            border: 1px solid rgba(15, 91, 87, 0.22) !important;
+            box-shadow: 0 18px 44px rgba(15, 91, 87, 0.09) !important;
+            animation: pmPptCardFade 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.28s both !important;
+          }
+          [data-testid="stMainBlockContainer"] h1 {
+            text-align: center !important;
+            font-size: clamp(2.15rem, 3.6vw, 2.85rem) !important;
+            font-weight: 700 !important;
+            letter-spacing: -0.025em !important;
+            background: linear-gradient(90deg, #131B2B, #2F4A63, #5B91A3, #131B2B) !important;
+            background-size: 220% auto !important;
+            -webkit-background-clip: text !important;
+            background-clip: text !important;
+            -webkit-text-fill-color: transparent !important;
+            animation: pmPptSlideFadeTitle 0.95s cubic-bezier(0.22, 1, 0.36, 1) both, pmTitleShimmer 5.5s ease 0.95s infinite !important;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            [data-testid="stMainBlockContainer"] h1,
+            [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlockBorderWrapper"] > div,
+            .pm-ppt-accent-rule,
+            .pm-login-title-wrap,
+            .pm-login-anim-sub {
+              animation: none !important;
+              clip-path: none !important;
+              filter: none !important;
+              transform: none !important;
+            }
           }
           [data-testid="stElementContainer"]:has(iframe[title="Interactive 3D Architectural Skyline Backdrop"]) {
             position: fixed !important;
@@ -82,133 +114,137 @@ if current_user is None:
         alt="Interactive 3D Architectural Skyline Backdrop",
     )
 
-    col_brand, col_auth = st.columns([1.22, 1.0], gap="large", vertical_alignment="top")
+    st.html(render_enterprise_logo_html())
+    st.title("Property-Mate")
+    st.html("<div class='pm-login-title-wrap'><div class='pm-ppt-accent-rule'></div><div class='pm-login-anim-sub'>PRIVATE UPLOAD-TO-INTELLIGENCE · OWNER-GATED ACCESS</div></div>")
 
-    with col_brand:
-        st.html(render_enterprise_logo_html())
-        st.title("Property-Mate Enterprise")
-        st.html(render_left_brand_column_html())
+    with st.container(border=True):
+        auth_tab_in, auth_tab_reg, auth_tab_rec = st.tabs(
+            ["Sign in", "Request access", "Reset password"]
+        )
 
-    with col_auth:
-        with st.container(border=True):
-            auth_tab_in, auth_tab_reg, auth_tab_rec = st.tabs(
-                ["Sign in", "Create account", "Reset password"]
-            )
+        with auth_tab_in:
+            if st.session_state.get("pm_session_expired_notice"):
+                st.warning(
+                    "Your previous authenticated session expired due to inactivity. Temporary files and tokens were cleared; sign in again below.",
+                    title="Session Expired",
+                    icon=":material/timer_off:",
+                )
 
-            with auth_tab_in:
-                st.subheader("Welcome Back")
-                st.caption("Access your secure Property-Mate Upload-to-Intelligence gateway.")
+            with st.form("pm_login_form", border=False):
+                username = st.text_input(
+                    "Username",
+                    key="login_username",
+                    placeholder="Enter username",
+                    autocomplete="username",
+                )
+                password = st.text_input(
+                    "Password",
+                    type="password",
+                    key="login_password",
+                    placeholder="Enter password",
+                    autocomplete="current-password",
+                )
+                privacy_ack = st.checkbox(
+                    "Isolate files to session temp vault & disable external AI by default",
+                    value=True,
+                    key="login_privacy_ack",
+                )
+                submitted = st.form_submit_button(
+                    "Sign in securely",
+                    type="primary",
+                    icon=":material/lock:",
+                    width="stretch",
+                )
 
-                if st.session_state.get("pm_session_expired_notice"):
-                    st.warning(
-                        "Your previous authenticated session expired due to inactivity. Temporary files and tokens were cleared; reauthenticate below.",
-                        title="Session Expired",
-                        icon=":material/timer_off:",
-                    )
-
-                with st.form("pm_login_form", border=False):
-                    username = st.text_input(
-                        "Username or registered account identifier",
-                        key="login_username",
-                        placeholder="Enter username",
-                        autocomplete="username",
-                    )
-                    password = st.text_input(
-                        "Password",
-                        type="password",
-                        key="login_password",
-                        placeholder="Enter password",
-                        autocomplete="current-password",
-                    )
-                    privacy_ack = st.checkbox(
-                        "Process uploads in isolated session storage with opt-in external AI disabled by default",
-                        value=True,
-                        key="login_privacy_ack",
-                    )
-                    submitted = st.form_submit_button(
-                        "SECURE ACCESS",
-                        type="primary",
-                        icon=":material/lock:",
-                        width="stretch",
-                    )
-
-                if submitted:
-                    if not privacy_ack:
-                        st.warning("Confirm privacy handling to proceed.", icon=":material/privacy_tip:")
-                    elif not username.strip() or not password:
-                        st.error("Please enter both username and password.", icon=":material/error:")
-                    else:
-                        rate_info = auth_service.get_rate_limit_status(username)
-                        if int(rate_info["locked_seconds_remaining"]) > 0:
-                            rem_s = int(rate_info["locked_seconds_remaining"])
-                            st.error(
-                                f"Too many failed attempts. Account cooldown active ({rem_s}s remaining).",
-                                title="Rate Limit Cooldown Active",
-                                icon=":material/timer:",
-                            )
-                        else:
-                            with st.status("Validating credentials...", expanded=False) as auth_status:
-                                user, err = auth_service.authenticate(username, password)
-                                if user is not None:
-                                    auth_status.update(label="Establishing secure session...", state="running")
-                                    record_login(st.session_state, user)
-                                    ws_repo.log_audit(
-                                        user.username,
-                                        user.role.value,
-                                        "USER_LOGIN",
-                                        details=f"fp={st.session_state.pm_session_fingerprint}; mode=upload_to_intelligence",
-                                    )
-                                    auth_status.update(label="Identity verified. Welcome to Property-Mate.", state="complete")
-                                    st.rerun()
-                                else:
-                                    ws_repo.log_audit(
-                                        username.strip()[:32],
-                                        "anonymous",
-                                        "USER_LOGIN_FAILED",
-                                        details="Authentication rejected or cooldown triggered",
-                                    )
-                                    auth_status.update(label="Authentication failed", state="error")
-                                    st.error(err, title="Authentication Declined", icon=":material/lock:")
-
-            with auth_tab_reg:
-                with st.form("pm_register_form", border=False):
-                    reg_user = st.text_input("New username", key="reg_username")
-                    reg_name = st.text_input("Full name", key="reg_fullname")
-                    reg_org = st.text_input("Organisation (optional)", value="Personal", key="reg_org")
-                    reg_role = st.selectbox("Account role", ["customer", "lawyer", "consultant", "builder"], key="reg_role")
-                    reg_pass = st.text_input("Password (min 8 chars, upper + lower + digit)", type="password", key="reg_password")
-                    if st.form_submit_button("Create Account", icon=":material/person_add:", width="stretch"):
-                        created, reg_err = auth_service.register_user(
-                            reg_user, reg_name, reg_pass, role=UserRole(reg_role), organisation=reg_org
+            if submitted:
+                if not privacy_ack:
+                    st.warning("Confirm privacy handling to proceed.", icon=":material/privacy_tip:")
+                elif not username.strip() or not password:
+                    st.error("Please enter both username and password.", icon=":material/error:")
+                else:
+                    rate_info = auth_service.get_rate_limit_status(username)
+                    if int(rate_info["locked_seconds_remaining"]) > 0:
+                        rem_s = int(rate_info["locked_seconds_remaining"])
+                        st.error(
+                            f"Too many failed attempts. Account cooldown active ({rem_s}s remaining).",
+                            title="Rate Limit Cooldown Active",
+                            icon=":material/timer:",
                         )
-                        if created is not None:
-                            ws_repo.log_audit(created.username, created.role.value, "USER_REGISTERED")
-                            st.success(f"Account '{created.username}' created. Switch to Sign in above.")
-                        else:
-                            st.error(reg_err)
+                    else:
+                        with st.status("Validating credentials...", expanded=False) as auth_status:
+                            user, err = auth_service.authenticate(username, password)
+                            if user is not None:
+                                auth_status.update(label="Establishing isolated session...", state="running")
+                                record_login(st.session_state, user)
+                                ws_repo.log_audit(
+                                    user.username,
+                                    user.role.value,
+                                    "USER_LOGIN",
+                                    details=f"fp={st.session_state.pm_session_fingerprint}; mode=upload_to_intelligence",
+                                )
+                                auth_status.update(label="Identity verified.", state="complete")
+                                st.rerun()
+                            else:
+                                ws_repo.log_audit(
+                                    username.strip()[:32],
+                                    "anonymous",
+                                    "USER_LOGIN_FAILED",
+                                    details="Authentication rejected or cooldown triggered",
+                                )
+                                auth_status.update(label="Authentication declined", state="error")
+                                st.error(err, title="Authentication Declined", icon=":material/lock:")
 
-            with auth_tab_rec:
-                with st.form("pm_recovery_form", border=False):
-                    rv_user = st.text_input("Username", key="rec_username")
-                    rv_name = st.text_input("Registered Full Name", key="rec_fullname")
-                    rv_pass = st.text_input("New Password (min 8 chars, upper + lower + digit)", type="password", key="rec_password")
-                    if st.form_submit_button("Verify & Reset Password", icon=":material/key:", width="stretch"):
-                        ok_rv, msg_rv = auth_service.reset_password_verified(rv_user, rv_name, rv_pass)
-                        if ok_rv:
-                            ws_repo.log_audit(rv_user.strip()[:32], "anonymous", "PASSWORD_RESET_SUCCESS")
-                            st.success(msg_rv)
-                        else:
-                            st.error(msg_rv)
+        with auth_tab_reg:
+            st.caption("New accounts require owner permission (enter your Owner Invite Code or wait for administrator approval).")
+            with st.form("pm_register_form", border=False):
+                reg_user = st.text_input("New username", key="reg_username")
+                reg_name = st.text_input("Full name", key="reg_fullname")
+                reg_org = st.text_input("Organisation (optional)", value="Personal", key="reg_org")
+                reg_role = st.selectbox("Requested role", ["customer", "lawyer", "consultant", "builder"], key="reg_role")
+                reg_code = st.text_input(
+                    "Owner Permission Code (optional — leave blank to request approval)",
+                    type="password",
+                    key="reg_invite_code",
+                )
+                reg_pass = st.text_input("Password (min 8 chars, upper + lower + digit)", type="password", key="reg_password")
+                if st.form_submit_button("Request Account Access", type="primary", icon=":material/person_add:", width="stretch"):
+                    created, reg_err = auth_service.register_user(
+                        reg_user,
+                        reg_name,
+                        reg_pass,
+                        role=UserRole(reg_role),
+                        organisation=reg_org,
+                        require_owner_permission=True,
+                        access_code=reg_code,
+                    )
+                    if created is not None and reg_err == "PENDING_OWNER_APPROVAL":
+                        ws_repo.log_audit(created.username, created.role.value, "USER_APPROVAL_REQUESTED")
+                        st.info(
+                            f"Request submitted for '{created.username}'. Access remains locked until the owner approves your account in Administration.",
+                            title="Pending Owner Permission",
+                            icon=":material/verified_user:",
+                        )
+                    elif created is not None:
+                        ws_repo.log_audit(created.username, created.role.value, "USER_REGISTERED_WITH_CODE")
+                        st.success(f"Owner invite verified! Account '{created.username}' is active — sign in above.")
+                    else:
+                        st.error(reg_err)
 
-        st.html(render_privacy_shield_banner_html())
-        timeout_mins = user_repo.get_setting("session_timeout_minutes", "30")
-        with st.expander("Security Architecture & Demo Accounts", expanded=False):
-            st.markdown(
-                f"- **Argon2id + Rate Limiting:** 5-attempt lockout, randomized session IDs & {timeout_mins}-min idle timeout.\n"
-                f"- **Session Isolation:** Uploaded files stay isolated to temporary session storage & purge on logout/download.\n"
-                f"- **Demo Accounts:** Customer `demo_user` / `User@PropertyMate1` · Lawyer `lawyer_demo` / `Lawyer@PropertyMate1` · "
-                f"Enterprise `enterprise_demo` / `Enterprise@PropertyMate1` · Admin `admin` / `Admin@PropertyMate1`"
-            )
+        with auth_tab_rec:
+            with st.form("pm_recovery_form", border=False):
+                rv_user = st.text_input("Username", key="rec_username")
+                rv_name = st.text_input("Registered Full Name", key="rec_fullname")
+                rv_pass = st.text_input("New Password (min 8 chars, upper + lower + digit)", type="password", key="rec_password")
+                if st.form_submit_button("Verify & Reset Password", icon=":material/key:", width="stretch"):
+                    ok_rv, msg_rv = auth_service.reset_password_verified(rv_user, rv_name, rv_pass)
+                    if ok_rv:
+                        ws_repo.log_audit(rv_user.strip()[:32], "anonymous", "PASSWORD_RESET_SUCCESS")
+                        st.success(msg_rv)
+                    else:
+                        st.error(msg_rv)
+
+    st.html(render_privacy_shield_banner_html())
     st.stop()
 
 # Active workspace bucket + subtle fixed 3D skyline watermark (zero vertical layout space)
@@ -303,16 +339,13 @@ NAV_SECTIONS = [
     ]),
 ]
 
-nav_dict = {}
-for group_title, items in NAV_SECTIONS:
-    group_pages = []
+flat_pages = []
+for _group_title, items in NAV_SECTIONS:
     for cap, path, title, icon, help_txt, vis in items:
         if has_capability(current_user.role, cap):
-            group_pages.append(
+            flat_pages.append(
                 st.Page(path, title=title, icon=icon, help=help_txt, url_path=cap, visibility=vis)
             )
-    if group_pages:
-        nav_dict[group_title] = group_pages
 
-active_page = st.navigation(nav_dict, position="sidebar")
+active_page = st.navigation(flat_pages, position="top")
 active_page.run()

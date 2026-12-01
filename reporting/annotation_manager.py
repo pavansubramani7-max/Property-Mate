@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Set
+from typing import Dict, List, Optional, Set, Tuple
 
 from database.models import BoundingBox, DocumentAnalysisResult, PageResult, StatusIndicator
 from nlp.date_extractor import extract_dates
@@ -160,3 +160,95 @@ def get_page_annotations(
                 _add("uncertain", [tok.bbox])
 
     return buckets
+
+
+def get_semantic_page_annotations(
+    doc: DocumentAnalysisResult,
+    page_number: int,
+    low_conf_threshold: float = 70.0,
+) -> Dict[str, List[BoundingBox]]:
+    """Map document annotations cleanly into the 4-color Synchronised Viewer scheme.
+
+    - Green  ('selected'): Reserved dynamically for the user's selected extracted item(s)
+    - Red    ('discrepancy'): Potential discrepancies & mismatches
+    - Yellow ('uncertain'): Uncertain or review-required fields / low OCR confidence
+    - Blue   ('context'): Contextual document entities, dates, surveys & legal clauses
+    """
+    raw = get_page_annotations(doc, page_number, low_conf_threshold=low_conf_threshold)
+    context_boxes: List[BoundingBox] = []
+    for k in ("survey", "parties", "dates_events", "financial", "registration_location"):
+        context_boxes.extend(raw.get(k, []))
+    return {
+        "selected": [],
+        "discrepancy": list(raw.get("error", [])),
+        "uncertain": list(raw.get("uncertain", [])),
+        "context": context_boxes,
+    }
+
+
+def resolve_field_highlights(
+    doc: DocumentAnalysisResult,
+    *,
+    page_number: int = 1,
+    target_text: str = "",
+    entity_id: str = "",
+    survey_id: str = "",
+    finding_id: str = "",
+    clause_id: str = "",
+) -> Tuple[int, List[BoundingBox], str]:
+    """Locate exact coordinates for a selected field on a page without ever guessing unrelated text.
+
+    Returns (resolved_page_number, matched_boxes, coordinate_status) where
+    coordinate_status is 'exact' when coordinates exist or 'unavailable' otherwise.
+    """
+    pg_num = max(1, min(int(page_number or 1), max(1, doc.page_count)))
+    page_obj = next((p for p in doc.pages if p.page_number == pg_num), None)
+    boxes: List[BoundingBox] = []
+
+    if survey_id:
+        sy = next((s for s in doc.survey_numbers if s.survey_id == survey_id), None)
+        if sy:
+            pg_num = sy.page_number
+            page_obj = next((p for p in doc.pages if p.page_number == pg_num), page_obj)
+            if sy.bboxes:
+                boxes.extend(sy.bboxes)
+            elif page_obj and sy.normalized_number:
+                boxes.extend(_locate_phrase_bboxes(page_obj, sy.normalized_number))
+
+    if entity_id and not boxes:
+        ent = next((e for e in doc.entities if e.entity_id == entity_id), None)
+        if ent:
+            pg_num = ent.page_number
+            page_obj = next((p for p in doc.pages if p.page_number == pg_num), page_obj)
+            if ent.bbox is not None:
+                boxes.append(ent.bbox)
+            elif page_obj:
+                val = (ent.corrected_value or ent.original_value or "").strip()
+                if val:
+                    boxes.extend(_locate_phrase_bboxes(page_obj, val))
+
+    if finding_id and not boxes:
+        fnd = next((f for f in doc.findings if f.finding_id == finding_id), None)
+        if fnd:
+            pg_num = fnd.page_number
+            page_obj = next((p for p in doc.pages if p.page_number == pg_num), page_obj)
+            if fnd.bbox is not None:
+                boxes.append(fnd.bbox)
+            elif page_obj and fnd.extracted_text:
+                boxes.extend(_locate_phrase_bboxes(page_obj, fnd.extracted_text))
+
+    if clause_id and not boxes:
+        cl = next((c for c in doc.clauses if c.clause_id == clause_id), None)
+        if cl:
+            pg_num = cl.page_number
+            page_obj = next((p for p in doc.pages if p.page_number == pg_num), page_obj)
+            if cl.bbox is not None:
+                boxes.append(cl.bbox)
+            elif page_obj and cl.snippet:
+                boxes.extend(_locate_phrase_bboxes(page_obj, cl.snippet[:90]))
+
+    if not boxes and page_obj and target_text.strip():
+        boxes.extend(_locate_phrase_bboxes(page_obj, target_text.strip()))
+
+    coord_status = "exact" if boxes else "unavailable"
+    return pg_num, boxes, coord_status

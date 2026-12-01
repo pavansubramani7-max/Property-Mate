@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Property-Mate Enterprise | LEGIT AI Property Intelligence",
   description:
-    "Analyze. Verify. Trust. Evidence-driven Indian property due diligence, 10-section intelligence reporting, geospatial verification, and LEGIT AI.",
+    "Analyze. Verify. Trust. Evidence-driven Indian property due diligence, 10-section intelligence reporting, and LEGIT AI.",
 };
 
 export default function RootLayout({

@@ -225,15 +225,50 @@ def test_kannada_to_hindi_zero_mixed_script_and_auto_detect_upload() -> None:
     assert not any(0x0C80 <= ord(ch) <= 0x0CFF for ch in hi_out), f"Leftover Kannada in Hindi output: {hi_out}"
     assert not any("a" <= ch.lower() <= "z" for ch in hi_out), f"Leftover Latin in Hindi output: {hi_out}"
 
-    # Kannada -> English leaves ZERO Kannada chars
+    # Kannada -> English leaves ZERO Kannada chars and normalizes Kannada numerals
     en_out, _ = translate_text(
-        "ಶುದ್ಧ ಕ್ರಯ ಪತ್ರ ಮಾರಾಟಗಾರರು ರಮೇಶ್ ಕುಮಾರ್ ಯಲಹಂಕ",
+        "ದಿನಾಂಕ ೧೫-೧೧-೨೦೨೩ ಶುದ್ಧ ಕ್ರಯ ಪತ್ರ ಮಾರಾಟಗಾರರು ರಮೇಶ್ ಕುಮಾರ್ ಖರೀದಿದಾರರು ಅನಿತಾ ಶರ್ಮಾ ಯಲಹಂಕ ಸರ್ವೆ ನಂ. ೧೨೫/೪",
         "English",
         protect_identifiers=False,
         translate_numerals=True,
     )
     assert not any(0x0C80 <= ord(ch) <= 0x0CFF for ch in en_out), f"Leftover Kannada in English output: {en_out}"
     assert "Sale Deed" in en_out and "Yelahanka" in en_out
+    assert "15-11-2023" in en_out and "125/4" in en_out
+
+    mixed_date_en, _ = translate_text(
+        "Page 1: Execution Date ೧೫-೧೧-೨೦೨೩",
+        "English",
+        protect_identifiers=False,
+        translate_numerals=True,
+    )
+    assert "15-11-2023" in mixed_date_en
+    assert not any(0x0C80 <= ord(ch) <= 0x0CFF for ch in mixed_date_en)
+
+    # Kannada initials & names translate cleanly without "ke. es." / "en." phonetic glitches
+    names_en, _ = translate_text(
+        "ಕೆ. ಎಸ್. ನಾರಾಯಣಮೂರ್ತಿ | ಎನ್. ರಾಮಚಂದ್ರಪ್ಪ | ಕೆ. ಸೀತಾರಾಮಯ್ಯ | ರೇವತಿ ವೆಂಕಟೇಶ್",
+        "English",
+        protect_identifiers=False,
+        translate_numerals=True,
+    )
+    assert "K. S. Narayana Murthy" in names_en, names_en
+    assert "N. Ramachandrappa" in names_en, names_en
+    assert "K. Seetharamaiah" in names_en, names_en
+    assert "Revathi Venkatesh" in names_en, names_en
+
+    from utils.ui_helpers import render_excel_sheet_html
+    sheet_html = render_excel_sheet_html(
+        [{"Date": "14/08/2023", "Event": "Sale Deed Registration", "Parties": "K. S. Narayana Murthy -> Revathi Venkatesh", "Page": 1}],
+        title="Extracted Events & Timeline Sheet",
+    )
+    assert "pm-sheet-scroll" in sheet_html and "pm-sheet-bar" in sheet_html
+
+    from pathlib import Path
+    css_src = Path("styles/main.css").read_text(encoding="utf-8")
+    assert "pmPptSlideFadeTitle" in css_src and "pmPptAccentSweep" in css_src
+    doc_view_src = Path("app_pages/document_analysis.py").read_text(encoding="utf-8")
+    assert "doc_has_indic" in doc_view_src and "default_tr_all" in doc_view_src and "render_excel_sheet_html" in doc_view_src
 
     # 2. ML Document Classifier across English & Kannada deeds/records
     assert auto_detect_category("ಶುದ್ಧ ಕ್ರಯ ಪತ್ರ ಮಾರಾಟಗಾರರು ಖರೀದಿದಾರರು ಕ್ರಯದ ಮೊತ್ತ ರೂ 500000")["category"] == "Sale Deed"

@@ -317,7 +317,22 @@ def test_25_section_investigation_dossier_and_12d_risk_engine() -> None:
         assert "suitability" in dossier and dossier["suitability"]["recommendation"] in {
             "PROCEED", "PROCEED WITH CAUTION", "DO NOT PROCEED", "INSUFFICIENT EVIDENCE"
         }
-        assert "geospatial" in dossier and "government_integrations" in dossier["geospatial"]
+        assert "geospatial" not in dossier
+        assert len(dossier["sections_15"]) == 15
+        assert [s["section_number"] for s in dossier["sections_15"]] == list(range(1, 16))
+        assert dossier["sections_15"][0]["code"] == "SEC-01"
+        assert "EXECUTIVE PROPERTY INTELLIGENCE" in dossier["sections_15"][0]["title"]
+        assert dossier["sections_15"][1]["code"] == "SEC-02"
+        assert "DOCUMENT FORENSICS" in dossier["sections_15"][1]["title"]
+        assert dossier["sections_15"][4]["code"] == "SEC-05"
+        assert "STAMP DUTY" in dossier["sections_15"][4]["title"]
+        assert dossier["sections_15"][5]["code"] == "SEC-06"
+        assert "CHRONOLOGY" in dossier["sections_15"][5]["title"]
+        assert dossier["sections_15"][14]["code"] == "SEC-15"
+        assert "CLOSING PROTOCOL" in dossier["sections_15"][14]["title"]
+        assert len({s["title"] for s in dossier["sections_15"]}) == 15
+        assert len(dossier["sections_10"]) == 10
+        assert "all_findings" in dossier
         assert len(dossier["missing_doc_matrix"]) == len(dossier["missing_records"])
 
         # Verify all 12 Risk Categories covered + severity separated from confidence
@@ -353,14 +368,14 @@ def test_25_section_investigation_dossier_and_12d_risk_engine() -> None:
 
         html_10 = export_report_html(dossier).decode("utf-8")
         assert "SECTION 01 — EXECUTIVE PROPERTY INTELLIGENCE" in html_10
-        assert "SECTION 10 — FINAL PURCHASE SUITABILITY AND DECISION INTELLIGENCE" in html_10
+        assert "SECTION 15 — BUYER CLOSING PROTOCOL" in html_10
         xlsx_bytes = export_evidence_register_xlsx(dossier)
         with zipfile.ZipFile(io.BytesIO(xlsx_bytes), "r") as zf:
             wb_xml = zf.read("xl/workbook.xml").decode("utf-8")
             for sheet_name in (
                 "Document_Inventory", "Ownership_Chronology", "Financial_EC_Entries",
-                "Government_Records", "Geospatial_Findings", "Risk_Register",
-                "Missing_Evidence", "Suitability_Scoring", "Verification_Checklist",
+                "Government_Records", "Error_Audit_Findings", "Risk_Register",
+                "Missing_Evidence", "Closing_Action_Plan", "Verification_Checklist",
             ):
                 assert sheet_name in wb_xml
 

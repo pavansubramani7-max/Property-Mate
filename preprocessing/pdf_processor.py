@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from typing import List, Tuple
 
 import pymupdf
@@ -33,6 +34,8 @@ def extract_pdf_pages(
             pix.save(str(img_path))
 
             raw_text = page.get_text("text") or ""
+            # Join wrapped mid-sentence lines starting with continuation lowercase/punctuation while preserving labelled lines
+            raw_text = re.sub(r"(?<![.:;?!\n])\r?\n(?=[a-z(,])", " ", raw_text)
             raw_words = page.get_text("words") or []
             tokens: List[WordToken] = []
             for w_item in raw_words:

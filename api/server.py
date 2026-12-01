@@ -27,8 +27,6 @@ from core.workflow_manager import build_sample_sale_deed_pdf, run_verification_s
 from database.legit_repository import LegitRepository
 from database.models import UserRole
 from database.workspace_repository import WorkspaceRepository
-from geospatial.geospatial_engine import ScreeningBands, evaluate_geospatial_intelligence
-from geospatial.government_integrations import get_government_portal_registry
 from legal_knowledge.legit_ai_engine import ANSWER_MODES, run_legit_ai_query
 from legal_knowledge.llm_provider import get_provider_status, stream_text_tokens
 from nlp.translator import SUPPORTED_LANGUAGES
@@ -145,6 +143,8 @@ class RegisterRequest(BaseModel):
     password: str
     role: str = "customer"
     organisation: str = "Personal"
+    access_code: str = ""
+    require_approval: bool = False
 
 
 class RecoverRequest(BaseModel):
@@ -323,11 +323,28 @@ def api_register(req: RegisterRequest) -> Dict[str, Any]:
         role_enum = UserRole(req.role)
     except ValueError:
         role_enum = UserRole.CUSTOMER
-    user, err = _AUTH.register_user(req.username, req.full_name, req.password, role=role_enum, organisation=req.organisation)
+    user, err = _AUTH.register_user(
+        req.username,
+        req.full_name,
+        req.password,
+        role=role_enum,
+        organisation=req.organisation,
+        require_owner_permission=bool(req.require_approval),
+        access_code=req.access_code,
+    )
     if user is None:
         raise HTTPException(status_code=400, detail=err)
+    if err == "PENDING_OWNER_APPROVAL":
+        _WS_REPO.log_audit(user.username, user.role.value, "API_USER_APPROVAL_REQUESTED")
+        return {
+            "username": user.username,
+            "full_name": user.full_name,
+            "role": user.role.value,
+            "pending_approval": True,
+            "message": "Account request submitted. Owner/administrator approval is required before sign in.",
+        }
     _WS_REPO.log_audit(user.username, user.role.value, "API_USER_REGISTERED")
-    return {"username": user.username, "full_name": user.full_name, "role": user.role.value}
+    return {"username": user.username, "full_name": user.full_name, "role": user.role.value, "pending_approval": False}
 
 
 @app.post("/api/v1/auth/recover")
@@ -653,8 +670,6 @@ def _run_and_persist_investigation(
     preferred_language: str,
     documents_related: Optional[bool],
     conversation_id: Optional[str] = None,
-    override_lat: Optional[float] = None,
-    override_lon: Optional[float] = None,
 ) -> Dict[str, Any]:
     sid = f"{owner_username}_{uuid.uuid4().hex[:8]}"
     res, warns, errs = run_verification_session(
@@ -673,8 +688,6 @@ def _run_and_persist_investigation(
     dossier = build_10_section_investigation_report(
         res,
         lawyer_reviews=_WS_REPO.list_lawyer_reviews(ws.id),
-        override_lat=override_lat,
-        override_lon=override_lon,
     )
     inv_id = str(dossier["investigation_id"])
     _LIVE_SESSIONS[f"{owner_username}::{inv_id}"] = res
@@ -689,6 +702,8 @@ def _run_and_persist_investigation(
             "property_classification",
             "state_regime",
             "root_span_years",
+            "statutory_costs",
+            "timeline_forensics",
             "executive_summary",
             "completeness_metrics",
             "quality_control",
@@ -696,8 +711,8 @@ def _run_and_persist_investigation(
             "sections_10",
             "forensic_docs",
             "suitability",
-            "geospatial",
             "temporal_analysis",
+            "all_findings",
             "advocate_checklist",
             "twelve_risk_items",
             "property_identity_profile",
@@ -802,11 +817,9 @@ def _background_job_worker(
     preferred_language: str,
     documents_related: Optional[bool],
     conversation_id: Optional[str],
-    override_lat: Optional[float],
-    override_lon: Optional[float],
 ) -> None:
     try:
-        _LEGIT_REPO.update_job(job_id, owner_username, status="RUNNING", progress_pct=35, stage_label="OCR, NLP, Temporal & Geospatial Evaluation")
+        _LEGIT_REPO.update_job(job_id, owner_username, status="RUNNING", progress_pct=35, stage_label="OCR, NLP & Temporal Risk Evaluation")
         saved = _run_and_persist_investigation(
             owner_username=owner_username,
             role=role,
@@ -814,8 +827,6 @@ def _background_job_worker(
             preferred_language=preferred_language,
             documents_related=documents_related,
             conversation_id=conversation_id,
-            override_lat=override_lat,
-            override_lon=override_lon,
         )
         _LEGIT_REPO.update_job(
             job_id,
@@ -843,8 +854,6 @@ async def api_submit_investigation_job(
     preferred_language: str = Form("English"),
     conversation_id: Optional[str] = Form(None),
     documents_related: Optional[bool] = Form(None),
-    override_lat: Optional[float] = Form(None),
-    override_lon: Optional[float] = Form(None),
     files: List[UploadFile] = File(...),
     x_csrf_token: str | None = Header(default=None),
     sess: Dict[str, Any] = Depends(_require_auth),
@@ -866,8 +875,6 @@ async def api_submit_investigation_job(
         preferred_language,
         documents_related if len(items) > 1 else None,
         conversation_id,
-        override_lat,
-        override_lon,
     )
     return {"job": job}
 
@@ -888,35 +895,6 @@ def api_get_job(job_id: str, sess: Dict[str, Any] = Depends(_require_auth)) -> D
 @app.get("/api/v1/models/registry")
 def api_model_registry() -> Dict[str, Any]:
     return {"models": get_model_registry_rows()}
-
-
-@app.get("/api/v1/geospatial/integrations")
-def api_geospatial_integrations() -> Dict[str, Any]:
-    return {"integrations": get_government_portal_registry()}
-
-
-@app.post("/api/v1/geospatial/evaluate")
-def api_evaluate_geospatial(
-    investigation_id: str,
-    override_lat: Optional[float] = None,
-    override_lon: Optional[float] = None,
-    lake_screening_m: float = 150.0,
-    drain_screening_m: float = 100.0,
-    sess: Dict[str, Any] = Depends(_require_auth),
-) -> Dict[str, Any]:
-    live_sess = _LIVE_SESSIONS.get(f"{sess['username']}::{investigation_id}")
-    if not live_sess:
-        inv = _LEGIT_REPO.get_investigation(investigation_id, sess["username"])
-        if not inv:
-            raise HTTPException(status_code=404, detail="Investigation not found.")
-        return {"geospatial": inv.get("dossier", {}).get("geospatial", {})}
-    geo = evaluate_geospatial_intelligence(
-        live_sess,
-        override_lat=override_lat,
-        override_lon=override_lon,
-        bands=ScreeningBands(lake_screening_m=lake_screening_m, drain_screening_m=drain_screening_m),
-    )
-    return {"geospatial": geo}
 
 
 @app.post("/api/v1/investigations/upload")

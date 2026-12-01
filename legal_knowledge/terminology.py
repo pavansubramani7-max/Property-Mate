@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Dict, List, Optional
 
 from database.models import DeedAnalysis, ExtractedEntity, KhataAnalysis, PageResult
@@ -190,19 +191,20 @@ def build_khata_analysis(
     entities: List[ExtractedEntity],
 ) -> Optional[KhataAnalysis]:
     full_text = "\n".join(p.raw_text for p in pages).lower()
+    eff_text = re.sub(r"(?:without\s+(?:any\s+)?|no\s+|free\s+from\s+|not\s+(?:a\s+)?)b[\-\s]?khata", "", full_text)
     khata_num = next(
         ((e.corrected_value or e.original_value) for e in entities if e.entity_type == "Khata number"),
         None,
     )
 
     detected_type: Optional[str] = None
-    if "b-khata" in full_text or "b khata" in full_text or "b-khata" in category.lower():
+    if "b-khata" in eff_text or "b khata" in eff_text or "b-khata" in category.lower():
         detected_type = "B-Khata"
-    elif "e-khata" in full_text or "e khata" in full_text or "e-khata" in category.lower():
+    elif "e-khata" in eff_text or "e khata" in eff_text or "e-khata" in category.lower():
         detected_type = "E-Khata"
-    elif "a-khata" in full_text or "a khata" in full_text or "a-khata" in category.lower():
+    elif "a-khata" in eff_text or "a khata" in eff_text or "a-khata" in category.lower():
         detected_type = "A-Khata"
-    elif "khata" in category.lower() or "khata" in full_text or "ಖಾತಾ" in full_text:
+    elif "khata" in category.lower() or "khata" in eff_text or "ಖಾತಾ" in eff_text:
         detected_type = "Khata Extract / Certificate / Transfer"
 
     if detected_type is None and khata_num is None:

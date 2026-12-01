@@ -10,6 +10,7 @@ from database.models import (
     KnowledgeGraphNode,
     PropertyKnowledgeGraph,
 )
+from utils.text_utils import detect_present_categories
 from validation.chronology_builder import build_chronology
 
 
@@ -30,7 +31,7 @@ def build_property_knowledge_graph(
         page_number=1,
     )
 
-    present_categories = {d.selected_category.lower() for d in documents}
+    present_categories = detect_present_categories(documents)
 
     for doc in documents:
         doc_node_id = f"doc_{doc.doc_id}"

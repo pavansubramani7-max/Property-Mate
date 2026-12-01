@@ -9,26 +9,26 @@ import streamlit as st
 
 _CSS_PATH = Path(__file__).resolve().parent.parent / "styles" / "main.css"
 
-FONT_FAMILY = "Times New Roman, Times, serif"
-BODY_FONT_FAMILY = "Times New Roman, Times, serif"
+FONT_FAMILY = "Inter, Segoe UI, system-ui, -apple-system, sans-serif"
+BODY_FONT_FAMILY = "Inter, Segoe UI, system-ui, -apple-system, sans-serif"
 
 PALETTE = {
-    "bg": "#F7F9FC",
+    "bg": "#F3F5F7",
     "paper": "#FFFFFF",
     "plot": "#FFFFFF",
-    "grid": "rgba(71, 94, 112, 0.14)",
-    "text": "#172B3A",
-    "muted": "#526575",
-    "teal": "#0F766E",
-    "blue": "#2563EB",
-    "gold": "#9E7316",
-    "champagne": "#1E3445",
-    "electric": "#2563EB",
-    "cyan": "#0E7490",
-    "violet": "#7C3AED",
-    "green": "#18794E",
+    "grid": "rgba(47, 74, 99, 0.11)",
+    "text": "#131B2B",
+    "muted": "#2F4A63",
+    "teal": "#5B91A3",
+    "blue": "#2F4A63",
+    "gold": "#5B91A3",
+    "champagne": "#131B2B",
+    "electric": "#CFEAE0",
+    "cyan": "#5B91A3",
+    "violet": "#2F4A63",
+    "green": "#237A57",
     "amber": "#B45309",
-    "red": "#B42318",
+    "red": "#DC2626",
 }
 
 

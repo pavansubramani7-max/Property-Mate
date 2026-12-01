@@ -24,7 +24,7 @@ import { getCapabilities, streamPublicAsk } from "@/lib/api";
 const EXAMPLE_PROMPTS = [
   "What is the difference between Sale Deed and Agreement of Sale under Section 54?",
   "Compare A-Khata vs B-Khata vs E-Khata in Karnataka property due diligence",
-  "How does the 100-point Property Suitability Score handle critical risks and missing evidence?",
+  "How does Property-Mate flag critical legal blockers and missing evidence?",
   "Calculate EMI for 65 lakhs at 8.5% for 20 years",
 ];
 
@@ -152,7 +152,7 @@ export default function LandingPage() {
             </h1>
             <p className="mt-4 text-base sm:text-lg text-slate-600 max-w-3xl mx-auto leading-relaxed">
               <strong>LEGIT AI</strong> unifies document forensics, 10-section legal and chain-of-title analysis,
-              geospatial proximity screening, and a transparent 100-point Purchase Suitability Score across 6 Indian languages.
+              automated error &amp; contradiction detection, and an actionable Closing Clearance Protocol across 6 Indian languages.
             </p>
           </div>
 
@@ -306,17 +306,17 @@ export default function LandingPage() {
           {
             icon: FileSearch,
             title: "Strict 10-Section Report",
-            desc: "Document forensics, title chain, encumbrances, govt records, geospatial location, survey boundaries, litigation, risks, and decision intelligence.",
+            desc: "Document forensics, title chain, encumbrances, govt records, transaction chronology, survey boundaries, litigation, risks, and decision intelligence.",
           },
           {
             icon: Brain,
-            title: "Suitability & Risk Overrides",
-            desc: "Weighted 100-point rubric across 7 domains with itemized point deductions and automatic overrides for unresolved mortgages or title conflicts.",
+            title: "Closing Action & Risk Blockers",
+            desc: "Automatically flags critical deal blockers (B-Khata, unreleased mortgages, litigation, party/survey conflicts) with an advocate closing checklist.",
           },
           {
             icon: Compass,
-            title: "Geospatial & Portal Honesty",
-            desc: "Validates coordinates (catching reversed lat/lon), screens lakes/drains with configurable bands, and separates uploaded docs from live portals.",
+            title: "Full Error & Portal Honesty",
+            desc: "Detects date, party, survey, litigation, Khata, and encumbrance conflicts with exact page citations, while clearly separating uploaded records from official portals.",
           },
           {
             icon: ShieldCheck,

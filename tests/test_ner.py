@@ -341,3 +341,142 @@ def test_khata_table_multiline_receipt_and_boundary_survey_accuracy() -> None:
     surveys = extract_survey_numbers([page])
     findings = detect_spelling_and_field_errors([page], ents, surveys)
     assert not any(f.finding_type == "date_inconsistency" for f in findings), findings
+
+
+def test_ec_compound_and_stacked_buyer_seller_snapshot() -> None:
+    """Verify Seller & Buyer extraction from EC clauses, compound labels, and stacked PDF tables."""
+    from core.summary_builder import build_executive_property_summary
+    from database.models import DocumentAnalysisResult, SessionVerificationResult
+
+    stacked_text = (
+        "1. Seller / Vendor\n"
+        "Sri Raghavendra Rao, S/o Narayana Rao\n"
+        "2. Purchaser / Buyer\n"
+        "Smt. Lakshmi Devi, W/o Mohan Rao\n"
+    )
+    stacked_page = PageResult(page_number=1, width=800, height=1100, raw_text=stacked_text)
+    ents_stack = extract_entities([stacked_page])
+    assert any("Raghavendra Rao" in e.original_value for e in ents_stack if e.entity_type == "Seller"), ents_stack
+    assert any("Lakshmi Devi" in e.original_value for e in ents_stack if e.entity_type == "Buyer"), ents_stack
+
+    ec_text = (
+        "FORM 15 ENCUMBRANCE CERTIFICATE\n"
+        "Entry 2 (14-03-2025): Sale Deed BLR-E-8841-2025 executed by Smt. Lakshmi Devi to Sri Vikramaditya Sharma for Rs. 1,25,00,000/-.\n"
+    )
+    ec_page = PageResult(page_number=1, width=800, height=1100, raw_text=ec_text)
+    ents_ec = extract_entities([ec_page])
+    assert any("Lakshmi Devi" in e.original_value for e in ents_ec if e.entity_type == "Seller"), ents_ec
+    assert any("Vikramaditya Sharma" in e.original_value for e in ents_ec if e.entity_type == "Buyer"), ents_ec
+
+    mother_doc = DocumentAnalysisResult(
+        doc_id="m1",
+        filename="mother.pdf",
+        file_format="pdf",
+        page_count=1,
+        pages=[stacked_page],
+        selected_category="Mother Deed",
+        detected_category="Mother Deed",
+        category_confidence=0.95,
+        category_match=True,
+        primary_language="English",
+        entities=ents_stack,
+    )
+    sale_doc = DocumentAnalysisResult(
+        doc_id="s1",
+        filename="sale.pdf",
+        file_format="pdf",
+        page_count=1,
+        pages=[ec_page],
+        selected_category="Sale Deed",
+        detected_category="Sale Deed",
+        category_confidence=0.95,
+        category_match=True,
+        primary_language="English",
+        entities=ents_ec,
+    )
+    sess = SessionVerificationResult(
+        session_id="snap_test",
+        workspace_id="w1",
+        workspace_name="w1",
+        owner_username="demo",
+        documents=[mother_doc, sale_doc],
+    )
+    ex = build_executive_property_summary(sess)
+    assert "Vikramaditya Sharma" in ex["current_buyer"]
+    assert "Lakshmi Devi" not in ex["current_buyer"]
+    assert "Lakshmi Devi" in ex["current_seller"]
+
+
+def test_kannada_pdf_duplicate_marks_wrapped_initials_boundaries_and_witnesses() -> None:
+    """Verify healing of duplicate Indic marks, wrapped initials, all 4 stacked boundaries, and witness blocks."""
+    raw_kn_deed = (
+        "ನೋಂಂದಣಿ ದಿನಾಂಕ: 14/08/2023\n"
+        "ಕ್ರಯದ ಮೌಲ್ಯ: ₹ 80,00,000/-\n"
+        "ಬೆಂಂಗಳೂರು ನಗರ ಜಿಲ್ಲೆ, ಬೆಂಂಗಳೂರು ದಕ್ಷಿಣ ತಾಲ್ಲೂಕು, ಕೆಂಗೇರಿ ಉಪನೋಂಂದಣಾಧಿಕಾರಿಗಳ ವ್ಯಾಪ್ತಿಯಲ್ಲಿ\n"
+        "೧. ಮಾರಾಟಗಾರರು (ಕ್ರಯಕ್ಕೆ ಕೊಡುವವರು / VENDOR)\n"
+        "ಶ್ರೀ ಕೆ. ಎಸ್.\n"
+        "ನಾರಾಯಣಮೂರ್ತಿ, ತಂದೆ ದಿವಂಗತ ಕೆ. ಸೀತಾರಾಮಯ್ಯ\n"
+        "೨. ಖರೀದಿದಾರರು (ಕ್ರಯಕ್ಕೆ ತೆಗೆದುಕೊಳ್ಳುವವರು / PURCHASER)\n"
+        "ಶ್ರೀಮತಿ ರೇವತಿ ವೆಂಂಕಟೇಶ್, ಕೋಂಂ ಶ್ರೀ ಬಿ. ಆರ್. ವೆಂಕಟೇಶ್\n"
+        "ಮಲ್ಲಸಂದ್ರ ಅಗ್ರಹಾರ ಗ್ರಾಮ, ಕೆಂಗೇರಿ ಹೋ\nಬಳಿ\n"
+        "ಪೂರ್ವಕ್ಕೆ (East)\n"
+        "30 ಅಡಿ ಅಗಲದ ಗ್ರಾಮ ಪಂಚಾಯತಿ ರಸ್ತೆ\n"
+        "ಪಶ್ಚಿಮಕ್ಕೆ (West)\n"
+        "ಸರ್ವೆ ನಂಬರ್ 118/1 ರ ಶ್ರೀ ಎಂ. ಜಗದೀಶ್ ಅವರ ಜಮೀನು\n"
+        "ಉತ್ತರಕ್ಕೆ (North)\n"
+        "ಸರ್ವೆ ನಂಬರ್ 117 ರ ರಾಜಕಾಲುವೆ ಮೀಸಲು ಪ್ರದೇಶ\n"
+        "ದಕ್ಷಿಣಕ್ಕೆ (South)\n"
+        "ಸರ್ವೆ ನಂಬರ್ 118/2B ರ ಶ್ರೀಮತಿ ಸುಮತಿ ದೇವಿ ಅವರ ನಿವೇಶನ\n"
+        "೮. ಸಾಕ್ಷಿದಾರರ ದೃಢೀಕರಣ (WITNESS ATTESTATION)\n"
+        "ಕ್ರ.ಸಂ.\n"
+        "ಸಾಕ್ಷಿದಾರರ ಪೂರ್ಣ ಹೆಸರು ಮತ್ತು ವಿಳಾಸ\n"
+        "ಸಾಕ್ಷಿದಾರರ ಸಹಿ\n"
+        "೧\n"
+        "ಶ್ರೀ ಎಚ್. ಆರ್. ಪ್ರಕಾಶ್, ತಂದೆ ದಿವಂಗತ ರಾಮಕೃಷ್ಣಯ್ಯ\n"
+        "೨\n"
+        "ಶ್ರೀಮತಿ ವೀಣಾ ಮಂಜುನಾಥ್, ಕೋಂಂ ಮಂಜುನಾಥ್ ಬಿ. ಎನ್.\n"
+    )
+    p1 = PageResult(page_number=1, width=800, height=1100, raw_text=raw_kn_deed)
+    ents = extract_entities([p1])
+    by_type = {}
+    for e in ents:
+        by_type.setdefault(e.entity_type, []).append(e.original_value)
+
+    assert "ಕೆ. ಎಸ್. ನಾರಾಯಣಮೂರ್ತಿ" in by_type.get("Seller", []), by_type
+    assert "ರೇವತಿ ವೆಂಕಟೇಶ್" in by_type.get("Buyer", []), by_type
+    assert "14/08/2023" in by_type.get("Registration date", []), by_type
+    assert "₹ 80,00,000/-" in by_type.get("Sale consideration", []), by_type
+    assert "ಬೆಂಗಳೂರು ನಗರ" in by_type.get("District", []), by_type
+    assert "ಬೆಂಗಳೂರು ದಕ್ಷಿಣ" in by_type.get("Taluk", []), by_type
+    assert "ಮಲ್ಲಸಂದ್ರ ಅಗ್ರಹಾರ" in by_type.get("Village", []), by_type
+    assert "ಕೆಂಗೇರಿ" in by_type.get("Sub-registrar office", []), by_type
+    assert "ಎಚ್. ಆರ್. ಪ್ರಕಾಶ್" in by_type.get("Witness", []), by_type
+    assert "ವೀಣಾ ಮಂಜುನಾಥ್" in by_type.get("Witness", []), by_type
+    assert "ಸಾಕ್ಷಿದಾರರ ಸಹಿ" not in " ".join(by_type.get("Property location", []))
+    assert by_type.get("Boundary (ಪೂರ್ವಕ್ಕೆ)") == ["30 ಅಡಿ ಅಗಲದ ಗ್ರಾಮ ಪಂಚಾಯತಿ ರಸ್ತೆ"], by_type
+    assert any("118/1" in b for b in by_type.get("Boundary (ಪಶ್ಚಿಮಕ್ಕೆ)", [])), by_type
+    assert any("117" in b for b in by_type.get("Boundary (ಉತ್ತರಕ್ಕೆ)", [])), by_type
+    assert any("118/2B" in b for b in by_type.get("Boundary (ದಕ್ಷಿಣಕ್ಕೆ)", [])), by_type
+
+    khata_en = PageResult(
+        page_number=1,
+        width=800,
+        height=1100,
+        raw_text=(
+            "Owner Name: Arjun Deshmukh\n"
+            "Buyer Reference: Meera Krishnan\n"
+            "Previous Owner: Prabhakar Nair (under Registered Mother Deed BLR-1992)\n"
+            "Sale Consideration: Rs. 1,25,00,000/-\n"
+            "Witness 1: Raghavendra Rao | Witness 2: Sunitha Menon\n"
+        ),
+    )
+    ents_en = extract_entities([khata_en])
+    by_en = {}
+    for e in ents_en:
+        by_en.setdefault(e.entity_type, []).append(e.original_value)
+    assert by_en.get("Buyer") == ["Meera Krishnan"], by_en
+    assert by_en.get("Seller") == ["Arjun Deshmukh"], by_en
+    assert by_en.get("Previous owner") == ["Prabhakar Nair"], by_en
+    assert by_en.get("Sale consideration") == ["Rs. 1,25,00,000/-"], by_en
+    assert set(by_en.get("Witness", [])) == {"Raghavendra Rao", "Sunitha Menon"}, by_en
+

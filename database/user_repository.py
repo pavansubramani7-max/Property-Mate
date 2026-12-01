@@ -75,6 +75,7 @@ class UserRepository:
         password_hash: str,
         role: UserRole = UserRole.CUSTOMER,
         organisation: str = "Personal",
+        is_active: bool = True,
     ) -> UserRecord:
         conn = get_connection(self.db_path)
         now = _utc_now()
@@ -83,9 +84,9 @@ class UserRepository:
             cur.execute(
                 """
                 INSERT INTO users (username, full_name, password_hash, role, organisation, is_active, created_at)
-                VALUES (?, ?, ?, ?, ?, 1, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                (username.strip(), full_name.strip(), password_hash, role.value, organisation.strip() or "Personal", now),
+                (username.strip(), full_name.strip(), password_hash, role.value, organisation.strip() or "Personal", 1 if is_active else 0, now),
             )
             user_id = cur.lastrowid
             if role in {UserRole.ADMIN, UserRole.PLATFORM_ADMIN, UserRole.ENTERPRISE_ADMIN}:
@@ -100,7 +101,7 @@ class UserRepository:
                 full_name=full_name.strip(),
                 role=role,
                 organisation=organisation.strip() or "Personal",
-                is_active=True,
+                is_active=is_active,
                 created_at=now,
             )
         finally:

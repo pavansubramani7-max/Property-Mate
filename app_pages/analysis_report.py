@@ -7,8 +7,7 @@ import pandas as pd
 import streamlit as st
 
 from core.privacy_manager import cleanup_session_temp_dir
-from geospatial.geospatial_engine import ScreeningBands
-from nlp.translator import SUPPORTED_LANGUAGES, translate_table_rows
+from nlp.translator import SUPPORTED_LANGUAGES, normalize_digits, translate_table_rows
 from reporting.dossier_builder import build_10_section_investigation_report
 from reporting.intelligence_report_engine import (
     export_events_csv,
@@ -17,13 +16,18 @@ from reporting.intelligence_report_engine import (
     export_report_json,
 )
 from reporting.report_generator import generate_pdf_report
+from reporting.requisition_generator import generate_seller_legal_requisition
 from utils.ui_helpers import (
     ensure_active_workspace,
     get_workspace_repository,
+    render_nlp_tooltip_html,
+    render_synchronized_document_viewer,
     safe_language_index,
+    set_viewer_highlight,
     translate_for_ui,
 )
 from validation.risk_engine import compute_property_evidence_risk_index
+from validation.stamp_duty_engine import compute_statutory_closing_costs
 
 user = st.session_state.pm_user
 ws_id, ws_name = ensure_active_workspace(user)
@@ -53,7 +57,7 @@ def _fmt_hdr(col: str) -> str:
 
 
 def _render_scrollable_sheet(rows: list[dict], title: str = "") -> None:
-    """Render a crisp, horizontally and vertically scrollable black Times New Roman sheet."""
+    """Render a crisp, high-visibility, scrollable executive table with semantic status pills."""
     if not rows:
         return
     cols = list(rows[0].keys())
@@ -62,23 +66,37 @@ def _render_scrollable_sheet(rows: list[dict], title: str = "") -> None:
     for r in rows[:80]:
         tds = []
         for c in cols:
-            val = _html.escape(str(r.get(c, "-") if r.get(c) is not None else "-"))
-            if str(r.get(c, "")) == "CRITICAL":
-                val = f"<span style='display:inline-block;background:#FEE2E2;border:1px solid #991B1B;color:#7F1D1D;padding:2px 7px;border-radius:4px;font-weight:700;'>{val}</span>"
-            elif str(r.get(c, "")) in {"HIGH", "MODERATE"}:
-                val = f"<span style='display:inline-block;background:#FEF3C7;border:1px solid #B45309;color:#000000;padding:2px 7px;border-radius:4px;font-weight:700;'>{val}</span>"
+            raw_v = str(r.get(c, "-") if r.get(c) is not None else "-")
+            val = _html.escape(raw_v)
+            u_v = raw_v.strip().upper()
+            if u_v in {"CRITICAL", "DISCREPANCY", "POTENTIAL_ERROR"}:
+                val = f"<span style='display:inline-block;background:#FEE2E2;border:1px solid #DC2626;color:#991B1B;padding:3px 10px;border-radius:999px;font-weight:700;font-size:0.86rem;'>{val}</span>"
+            elif u_v in {"HIGH", "MODERATE", "MISSING", "REVIEW REQUIRED"}:
+                val = f"<span style='display:inline-block;background:#FEF3C7;border:1px solid #D97706;color:#92400E;padding:3px 10px;border-radius:999px;font-weight:700;font-size:0.86rem;'>{val}</span>"
+            elif u_v in {"PROCEED", "PASS", "LOW", "VERIFIED", "VERIFIED MATCH", "MATCH", "CLEAR"}:
+                val = f"<span style='display:inline-block;background:#DCFCE7;border:1px solid #16A34A;color:#166534;padding:3px 10px;border-radius:999px;font-weight:700;font-size:0.86rem;'>{val}</span>"
             tds.append(f"<td>{val}</td>")
         trs.append("<tr>" + "".join(tds) + "</tr>")
     cap = (
-        f"<div style='font-family:\"Times New Roman\",serif;font-size:0.9rem;font-weight:700;color:#000000;margin-bottom:4px;'>"
-        f"{_html.escape(title)} ({len(rows)} rows · Scroll horizontally &amp; vertically)</div>"
+        f"<div class='pm-sheet-bar'>"
+        f"<span class='pm-sheet-title'>{_html.escape(title)} · {len(rows)} row(s) × {len(cols)} col(s)</span>"
+        f"<span class='pm-sheet-hint'>↔ Swipe / scroll horizontally to inspect all columns</span>"
+        f"</div>"
         if title
         else ""
     )
+    cls_scroll = "pm-sheet-scroll" if title else "pm-sheet-scroll standalone"
     st.html(
-        f"{cap}<div class='pm-sheet-scroll'><table><thead><tr>{th}</tr></thead>"
+        f"{cap}<div class='{cls_scroll}'><table><thead><tr>{th}</tr></thead>"
         f"<tbody>{''.join(trs)}</tbody></table></div>"
     )
+
+
+def _format_insight_html(text: str) -> str:
+    """Escape text and format **Label:** smoothly at balanced 600 weight."""
+    escaped = _html.escape(text.replace("`", ""))
+    import re as _re
+    return _re.sub(r"\*\*([^*]+)\*\*", r"<strong style='color:#1E293B;font-weight:600;'>\1</strong>", escaped)
 
 user_overrides = {
     k: v
@@ -107,52 +125,93 @@ ex = dossier["executive_summary"]
 qc = dossier["quality_control"]
 comp = dossier["completeness_metrics"]
 suit = dossier["suitability"]
-geo = dossier["geospatial"]
 risk_idx = dossier["risk_index"] or compute_property_evidence_risk_index(session_res)
-sections_10 = dossier["sections_10"]
+sections_10 = dossier.get("sections_15") or dossier.get("sections") or dossier["sections_10"]
+opt_sections = dossier.get("sections_optimized") or sections_10
 evidence_records = dossier["evidence_records"]
 
-# Clean Header Metadata + Investigation Outcome + Suitability Banner
+# Clean Header Card + Executive Suitability Verdict (Crushed clutter removed)
 outcome_txt = dossier["dossier_outcome"]
 rec_label = suit["recommendation"]
-st.caption(
-    f"Investigation `{dossier['investigation_id']}` · Property Type: **{dossier['property_classification']}** · "
-    f"Regime: **{dossier['state_regime']}** · Recommendation: **{rec_label}** ({suit['suitability_score']}/100)"
+regime_short = dossier["state_regime"].split("(")[0].strip() or dossier["state_regime"]
+verdict_cls = (
+    "verdict-danger"
+    if rec_label == "DO NOT PROCEED"
+    else ("verdict-ok" if rec_label == "PROCEED" else "verdict-warn")
 )
-if rec_label == "DO NOT PROCEED":
-    st.error(
-        f"**{rec_label} ({suit['suitability_score']}/100)** — {suit['score_calculation_explanation']} ({outcome_txt})",
-        title="Purchase Suitability Recommendation",
-        icon=":material/gavel:",
-    )
-elif rec_label == "PROCEED":
-    st.success(
-        f"**{rec_label} ({suit['suitability_score']}/100)** — {suit['score_calculation_explanation']}",
-        title="Purchase Suitability Recommendation",
-        icon=":material/verified:",
-    )
-else:
-    st.warning(
-        f"**{rec_label} ({suit['suitability_score']}/100)** — {suit['score_calculation_explanation']} ({outcome_txt})",
-        title="Purchase Suitability Recommendation",
-        icon=":material/gavel:",
-    )
+st.html(
+    f"""
+    <div class="pm-report-hero {verdict_cls}">
+      <div class="pm-report-meta">
+        <span class="pm-meta-pill"><b>Case:</b> {_html.escape(str(dossier['investigation_id']))}</span>
+        <span class="pm-meta-pill"><b>Type:</b> {_html.escape(str(dossier['property_classification']))}</span>
+        <span class="pm-meta-pill"><b>Regime:</b> {_html.escape(regime_short)}</span>
+        <span class="pm-meta-pill"><b>Evidence:</b> {comp['documents_processed']} File(s) · {comp['pages_analysed']} Page(s) · {comp['events_extracted']} Dated Event(s)</span>
+      </div>
+      <div class="pm-verdict-title">{render_nlp_tooltip_html("suitability_scoring", heading_html=f"<span>{_html.escape(rec_label)}</span>")}</div>
+      <p class="pm-verdict-summary">{_html.escape(str(suit['score_calculation_explanation']))}</p>
+    </div>
+    """
+)
 
-# Balanced 4-Column KPI Row
-summary_grid = st.grid(4, min_column_width=280, gap="small")
-summary_grid.metric("Suitability Score", f"{suit['suitability_score']}/100", delta=rec_label, border=True, height="stretch")
-summary_grid.metric("Documents Processed", f"{comp['documents_processed']} ({comp['pages_analysed']} pp.)", border=True, height="stretch")
-summary_grid.metric("Evidence Coverage", f"{suit['evidence_coverage_pct']}%", border=True, height="stretch")
-summary_grid.metric("Conflicts / Missing", f"{comp['unresolved_inconsistencies']} / {ex['missing_records_count']}", border=True, height="stretch")
+# 4-Card High-Visibility Property & Parties Snapshot Grid (Predicts Buyer, Seller, Survey, Value & Flags clearly)
+all_errs = dossier.get("all_findings") or []
+miss_list = dossier.get("missing_records") or []
+_snap_lang = st.session_state.get("pm_preferred_language", "English")
+def _snap_tr(v: object) -> str:
+    txt = str(v or "")
+    if not txt or (_snap_lang == "English" and txt.isascii()):
+        return txt
+    tr_v = translate_for_ui(txt, _snap_lang, translate_everything=True, use_neural=True)
+    return normalize_digits(tr_v) if _snap_lang == "English" else tr_v
 
-# Clean Toolbar Row (Search + Language)
-report_controls = st.grid(4, min_column_width=280, gap="small")
-dossier_query = report_controls.text_input(
-    "Search across all 10 Report Sections, findings & evidence",
-    placeholder="Search survey no., party, EVID-001, mortgage, Khata...",
+buyer_disp = _snap_tr(ex.get("current_buyer") or ex.get("owners_buyers") or "Not stated in supplied records")
+seller_disp = _snap_tr(ex.get("current_seller") or ex.get("sellers_previous") or "Not stated in supplied records")
+raw_seller_sub = (
+    ex["sellers_previous"]
+    if ex.get("sellers_previous") and ex["sellers_previous"] != (ex.get("current_seller") or "") and "Previous owner" in ex["sellers_previous"]
+    else f"Files analysed: {comp['documents_processed']} · Span: {dossier.get('root_span_years') or '<30'} yrs"
+)
+seller_sub = _snap_tr(raw_seller_sub)
+prop_id_disp = _snap_tr(ex.get("property_identity", "-"))
+cons_disp = _snap_tr(ex.get("consideration_amount", "Not stated"))
+prop_loc = _snap_tr(ex.get("full_location") or "-")
+prop_ext = _snap_tr(ex.get("property_extent") or "-")
+st.html(
+    f"""
+    <div class="pm-snapshot-grid">
+      <div class="pm-snap-card accent-buyer">
+        <div class="pm-snap-kicker">Buyer / Purchaser</div>
+        <div class="pm-snap-value">{_html.escape(buyer_disp)}</div>
+        <div class="pm-snap-sub">Current owner / transferee extracted from uploaded records</div>
+      </div>
+      <div class="pm-snap-card accent-seller">
+        <div class="pm-snap-kicker">Seller / Vendor</div>
+        <div class="pm-snap-value">{_html.escape(seller_disp)}</div>
+        <div class="pm-snap-sub">{_html.escape(seller_sub)}</div>
+      </div>
+      <div class="pm-snap-card accent-property">
+        <div class="pm-snap-kicker">Survey &amp; Property ID</div>
+        <div class="pm-snap-value">{_html.escape(prop_id_disp)}</div>
+        <div class="pm-snap-sub"><b>Extent:</b> {_html.escape(prop_ext)} · <b>Loc:</b> {_html.escape(prop_loc[:96])}</div>
+      </div>
+      <div class="pm-snap-card accent-status">
+        <div class="pm-snap-kicker">Value, Errors &amp; Pending</div>
+        <div class="pm-snap-value">{_html.escape(cons_disp)}</div>
+        <div class="pm-snap-sub"><b>{len(all_errs)}</b> Flag(s) · <b>{len(miss_list)}</b> Pending Doc(s)</div>
+      </div>
+    </div>
+    """
+)
+
+# Clean Unclipped Filter & Language Bar (Search + Report Language + Language Mode)
+c_f1, c_f2, c_f3, c_f4 = st.columns([1.45, 1.05, 1.05, 0.85], vertical_alignment="bottom")
+dossier_query = c_f1.text_input(
+    "Search across all 15 sections & evidence",
+    placeholder="Search survey no., buyer, seller, mortgage...",
     key="rep_unified_search",
 )
-chosen_report_lang = report_controls.selectbox(
+chosen_report_lang = c_f2.selectbox(
     "Report language",
     SUPPORTED_LANGUAGES,
     index=safe_language_index(st.session_state.get("pm_preferred_language", "English")),
@@ -161,120 +220,259 @@ chosen_report_lang = report_controls.selectbox(
 session_res.preferred_language = chosen_report_lang
 st.session_state.pm_preferred_language = chosen_report_lang
 
+has_indic_bundle = any(d.primary_language != "English" for d in session_res.documents)
 if st.session_state.get("_last_report_lang") != chosen_report_lang:
     st.session_state["_last_report_lang"] = chosen_report_lang
     st.session_state["report_mode_select"] = (
-        "Full Translated Report" if chosen_report_lang != "English" else "Bilingual"
+        "Full Translated Report" if (chosen_report_lang != "English" or has_indic_bundle) else "Bilingual"
     )
-    st.session_state["report_translate_everything"] = chosen_report_lang != "English"
-    st.session_state["report_use_neural"] = chosen_report_lang != "English"
+    st.session_state["report_translate_everything"] = (chosen_report_lang != "English" or has_indic_bundle)
+    st.session_state["report_use_neural"] = (chosen_report_lang != "English" or has_indic_bundle)
 
-report_mode = report_controls.segmented_control(
+report_mode = c_f3.selectbox(
     "Language mode",
     ["Full Translated Report", "Bilingual", "Original-language"],
+    index=0 if (chosen_report_lang != "English" or has_indic_bundle) else 1,
     key="report_mode_select",
 )
-active_mode = report_mode or ("Full Translated Report" if chosen_report_lang != "English" else "Bilingual")
-translate_everything = report_controls.checkbox("Translate all text", key="report_translate_everything")
-use_neural_pdf = st.session_state.get("report_use_neural", chosen_report_lang != "English")
+active_mode = report_mode or ("Full Translated Report" if (chosen_report_lang != "English" or has_indic_bundle) else "Bilingual")
+translate_everything = c_f4.checkbox("Translate all text", key="report_translate_everything")
+use_neural_pdf = st.session_state.get("report_use_neural", chosen_report_lang != "English" or has_indic_bundle)
 
 st.space("small")
 
 # =====================================================================
-# CALM FULL-WIDTH TABBED DOSSIER INTERFACE (Replaces cramped 3-strip layout)
+# OPTIMISED NON-OVERLAPPING ANALYSIS SECTIONS + TOOLS + BOTTOM EXPORTS
 # =====================================================================
-tab_dossier, tab_geo, tab_evidence, tab_exports = st.tabs(
+tab_dossier, tab_suit, tab_evidence, tab_exports = st.tabs(
     [
-        "10-Section Report",
-        "Geospatial & Suitability",
+        f"Key Analysis Sections ({len(opt_sections)})",
+        "Closing Costs & Requisition",
         "Evidence & Audit",
         "Exports",
     ]
 )
 
 with tab_dossier:
-    f1, f2 = st.columns([1.2, 1.4], vertical_alignment="bottom")
-    toc_jump = f1.selectbox(
-        "Jump to Section (1–10)",
-        options=[0] + [s["section_number"] for s in sections_10],
-        format_func=lambda n: "All 10 Sections" if n == 0 else next(s["title"] for s in sections_10 if s["section_number"] == n),
+    oc1, oc2, oc3 = st.columns([1.6, 0.85, 1.05], vertical_alignment="bottom")
+    toc_jump = oc1.selectbox(
+        "Filter Section",
+        options=[0] + [s["section_number"] for s in opt_sections],
+        index=0,
+        format_func=lambda n: f"All {len(opt_sections)} Core Sections" if n == 0 else f"{n}. {next(s['title'] for s in opt_sections if s['section_number'] == n)}",
         key="rep_toc_jump",
     )
-    sev_filter_rep = f2.pills(
-        "Risk Severity Filter (Section 09)",
-        ["CRITICAL", "HIGH", "MODERATE", "LOW", "INFORMATIONAL"],
-        selection_mode="multi",
-        default=["CRITICAL", "HIGH", "MODERATE", "LOW", "INFORMATIONAL"],
-        key="rep_sev_filter",
-    ) or ["CRITICAL", "HIGH", "MODERATE", "LOW", "INFORMATIONAL"]
+    expand_all_sec = oc2.checkbox("Expand all", value=False, key="rep_expand_all")
+    rep_sync_doc = oc3.checkbox("Show Document (55/45)", value=False, key="rep_show_sync_doc")
 
-    q_l = dossier_query.strip().lower()
-    rendered_any = False
-    for sec in sections_10:
-        if not q_l and toc_jump != 0 and sec["section_number"] != toc_jump:
-            continue
-        blob = " ".join([sec["title"], sec["summary"], *sec.get("key_points", []), *sec.get("warnings", [])]).lower()
-        if q_l and q_l not in blob and not any(q_l in str(r).lower() for r in sec.get("table_rows", [])):
-            continue
-        rendered_any = True
-        is_open = (sec["section_number"] == toc_jump) or (sec["section_number"] in {1, 6, 9, 10}) or bool(q_l)
-        do_tr_sec = chosen_report_lang != "English" and active_mode != "Original-language"
-        sec_title_ui = (
-            translate_for_ui(sec["title"], chosen_report_lang, translate_everything=translate_everything, use_neural=use_neural_pdf)
-            if do_tr_sec
-            else sec["title"]
-        )
-        with st.expander(sec_title_ui, expanded=is_open):
-            st.markdown(
+    if rep_sync_doc:
+        rep_doc_col, rep_sec_col = st.columns([1.22, 1.0], gap="large")
+        with rep_doc_col:
+            render_synchronized_document_viewer(session_res, key_prefix="rep_dossier_sync")
+    else:
+        rep_sec_col = st.container()
+
+    with rep_sec_col:
+        q_l = dossier_query.strip().lower()
+        rendered_any = False
+        for sec in opt_sections:
+            if not q_l and toc_jump != 0 and sec["section_number"] != toc_jump:
+                continue
+            sec_tables = sec.get("tables") or ([{"title": sec["title"], "rows": sec.get("table_rows") or []}] if sec.get("table_rows") else [])
+            blob = " ".join([sec["title"], sec.get("summary", "")]).lower()
+            if q_l and q_l not in blob and not any(q_l in str(r).lower() for tb in sec_tables for r in tb.get("rows", [])):
+                continue
+            rendered_any = True
+            is_open = bool(expand_all_sec or (sec["section_number"] == toc_jump) or (toc_jump == 0 and sec["section_number"] in {1, 2, 3}) or q_l)
+            do_tr_sec = (chosen_report_lang != "English" or has_indic_bundle) and active_mode != "Original-language"
+            raw_hdr = f"{sec['section_number']}. {sec['title']}"
+            sec_title_ui = (
+                translate_for_ui(raw_hdr, chosen_report_lang, translate_everything=translate_everything, use_neural=use_neural_pdf)
+                if do_tr_sec
+                else raw_hdr
+            )
+            sec_sum_ui = (
                 translate_for_ui(sec["summary"], chosen_report_lang, translate_everything=translate_everything, use_neural=use_neural_pdf)
                 if do_tr_sec
                 else sec["summary"]
             )
-            for warn in sec.get("warnings", []):
-                w_txt = translate_for_ui(warn, chosen_report_lang, translate_everything=translate_everything, use_neural=use_neural_pdf) if do_tr_sec else warn
-                st.warning(w_txt, icon=":material/warning:")
-            for kp in sec.get("key_points", []):
-                kp_txt = translate_for_ui(kp, chosen_report_lang, translate_everything=translate_everything, use_neural=use_neural_pdf) if do_tr_sec else kp
-                st.markdown(f"- {kp_txt}")
-            t_rows = sec.get("table_rows") or []
-            if sec["section_number"] == 9 and t_rows:
-                t_rows = [r for r in t_rows if str(r.get("severity", "")) in sev_filter_rep]
-            if t_rows:
-                disp_rows = (
-                    translate_table_rows(t_rows, chosen_report_lang, translate_everything=translate_everything, use_neural=use_neural_pdf)
-                    if do_tr_sec
-                    else t_rows
-                )
-                _render_scrollable_sheet(disp_rows, sec["title"])
-    if not rendered_any:
-        st.info(f"No sections matched search query `{dossier_query}`.")
+            with st.expander(sec_title_ui, expanded=is_open):
+                if sec_sum_ui:
+                    st.caption(sec_sum_ui)
+                tl_f = dossier.get("timeline_forensics") or {}
+                if sec.get("show_chain_svg") and tl_f.get("chain_svg"):
+                    st.html(f"<div style='margin:0.25rem 0 0.7rem 0;'>{tl_f['chain_svg']}</div>")
+                for tb in sec_tables:
+                    rows = tb.get("rows") or []
+                    if not rows:
+                        continue
+                    tb_title = str(tb.get("title", sec["title"]))
+                    disp_rows = (
+                        translate_table_rows(rows[:60], chosen_report_lang, translate_everything=translate_everything, use_neural=use_neural_pdf)
+                        if do_tr_sec
+                        else rows[:60]
+                    )
+                    _render_scrollable_sheet(disp_rows, tb_title)
+        if not rendered_any:
+            st.info(f"No sections matched search query `{dossier_query}`.")
 
-with tab_geo:
-    st.subheader("Geospatial Screening Map & Purchase Suitability Breakdown")
-    coords_ui = geo["coordinates"]
-    if coords_ui.get("warning"):
-        st.warning(coords_ui["warning"], icon=":material/location_off:")
-    if coords_ui.get("found") and coords_ui.get("lat") is not None:
-        st.caption(
-            f"Coordinates: **{coords_ui['lat']}, {coords_ui['lon']}** (`{coords_ui['validation_status']}`) — "
-            f"{coords_ui.get('boundary_disclaimer', '')}"
+    # Bottom Download Strip ("at last only" after reading the 10 sections)
+    st.space("small")
+    with st.container(border=True):
+        st.markdown("**Download Complete Report & Evidence Bundle**")
+        _bot_pdf_key = (dossier["investigation_id"], active_mode, chosen_report_lang, bool(translate_everything))
+        if st.session_state.get("_pm_bottom_pdf_key") != _bot_pdf_key:
+            try:
+                st.session_state["_pm_bottom_pdf_bytes"] = generate_pdf_report(
+                    session_res,
+                    report_mode=active_mode,
+                    report_version=next_version,
+                    lawyer_reviews=lawyer_reviews,
+                    translate_numerals=translate_everything,
+                    use_neural_translation=use_neural_pdf,
+                    translate_everything=translate_everything,
+                    dossier=dossier,
+                )
+                st.session_state["_pm_bottom_pdf_key"] = _bot_pdf_key
+            except Exception:
+                st.session_state["_pm_bottom_pdf_bytes"] = b""
+        bot_pdf_bytes = st.session_state.get("_pm_bottom_pdf_bytes") or b""
+        b1, b2, b3, b4 = st.columns(4)
+        b1.download_button(
+            f"Download PDF (v{next_version})",
+            data=bot_pdf_bytes,
+            file_name=f"property_mate_report_{dossier['investigation_id']}.pdf",
+            mime="application/pdf",
+            type="primary",
+            disabled=not bot_pdf_bytes,
+            width="stretch",
+            key="bottom_quick_pdf_dl",
         )
-        st.map(pd.DataFrame([{"lat": float(coords_ui["lat"]), "lon": float(coords_ui["lon"])}]))
-    if geo["geospatial_findings"]:
-        st.markdown("**Geographical Proximity Screening Findings**")
-        _render_scrollable_sheet(geo["geospatial_findings"], "Geospatial Proximity Register")
-    st.markdown("**7-Pillar Suitability Score Breakdown & Deduction Ledger**")
-    pillar_rows_ui = [
-        {"Pillar": k, "Awarded Score": v, "Max Weight": suit["weights"][k]}
-        for k, v in suit["pillar_scores"].items()
-    ]
-    _render_scrollable_sheet(pillar_rows_ui, "Suitability Pillar Weights & Scores")
-    if suit["deduction_ledger"]:
-        _render_scrollable_sheet(suit["deduction_ledger"], "Score Deduction Ledger")
+        b2.download_button(
+            "Excel Register (.xlsx)",
+            data=export_evidence_register_xlsx(dossier),
+            file_name=f"property_mate_evidence_{dossier['investigation_id']}.xlsx",
+            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            width="stretch",
+            key="bottom_quick_xlsx_dl",
+        )
+        b3.download_button(
+            "Web Report (.html)",
+            data=export_report_html(dossier),
+            file_name=f"property_mate_report_{dossier['investigation_id']}.html",
+            mime="text/html",
+            width="stretch",
+            key="bottom_quick_html_dl",
+        )
+        b4.download_button(
+            "JSON Data (.json)",
+            data=export_report_json(dossier),
+            file_name=f"property_mate_report_{dossier['investigation_id']}.json",
+            mime="application/json",
+            width="stretch",
+            key="bottom_quick_json_dl",
+        )
+
+with tab_suit:
+    st.subheader("Statutory Closing Costs, Stamp Duty & Tax Clearance")
+    sc_base = dossier.get("statutory_costs") or compute_statutory_closing_costs(
+        consideration_raw=str(ex.get("consideration_amount", "")),
+        state_regime=dossier["state_regime"],
+        property_type=dossier["property_classification"],
+    )
+    sc_c1, sc_c2 = st.columns([1.4, 1.0], vertical_alignment="bottom")
+    custom_amt = sc_c1.text_input(
+        "Deal Consideration (auto-extracted; override to test another price)",
+        value=str(int(sc_base["consideration_inr"])) if sc_base.get("consideration_inr") else str(ex.get("consideration_amount", "")),
+        key="rep_custom_consideration",
+    )
+    calc_costs = compute_statutory_closing_costs(
+        consideration_raw=custom_amt,
+        state_regime=dossier["state_regime"],
+        property_type=dossier["property_classification"],
+    )
+    sc_c2.caption(calc_costs["statutory_basis"])
+    if calc_costs["consideration_inr"] > 0:
+        m_a, m_b, m_c, m_d = st.columns(4)
+        m_a.metric("Stamp Duty Est.", f"Rs. {calc_costs['stamp_duty_inr']:,.0f}", border=True, height="stretch")
+        m_b.metric("Registration Fee", f"Rs. {calc_costs['registration_fee_inr']:,.0f}", border=True, height="stretch")
+        m_c.metric("1% TDS Sec. 194-IA", f"Rs. {calc_costs['tds_194ia_inr']:,.0f}" if calc_costs["tds_applicable"] else "Not Required (<50L)", border=True, height="stretch")
+        m_d.metric("Govt Closing Total", f"Rs. {calc_costs['estimated_total_govt_outflow_inr']:,.0f}", border=True, height="stretch")
+    for sc_note in calc_costs.get("notes", []):
+        st.info(sc_note, icon=":material/account_balance:")
+
+    st.subheader("6-Language Buyer Legal Requisition & Demand Notice")
+    req_lang = st.selectbox("Notice language", SUPPORTED_LANGUAGES, index=safe_language_index(chosen_report_lang), key="rep_req_lang")
+    req_notice = generate_seller_legal_requisition(dossier, target_language=req_lang, use_neural=(req_lang != "English"))
+    st.text_area("Drafted Legal Notice (Buyer to Seller)", value=req_notice, height=230, key="rep_req_preview")
+
+    st.subheader("Buyer Closing Clearance Plan")
+    sec15_tbl = next(
+        (s.get("table_rows") for s in sections_10 if s.get("section_number") in {15, 10} and "CLOSING" in str(s.get("title", "")).upper()),
+        None,
+    )
+    if sec15_tbl:
+        _render_scrollable_sheet(sec15_tbl, "Buyer Closing Protocol & Legal Clearance Roadmap")
 
 with tab_evidence:
-    ev_left, ev_right = st.columns([1.2, 1.0], gap="large")
-    with ev_left:
+    ev_doc_col, ev_right = st.columns([1.22, 1.0], gap="large")
+    with ev_doc_col:
+        render_synchronized_document_viewer(session_res, key_prefix="rep_ev_sync")
+
+    with ev_right:
+        with st.container(border=True):
+            st.html(render_nlp_tooltip_html("evidence_citation", heading_html="<span style='font-size:1.22rem;font-weight:600;color:#131B2B;'>Live Evidence Trace Inspector</span>"))
+            st.caption("Select an Evidence ID to view its verbatim passage and highlight the source on the document at left.")
+            q_ev_l = dossier_query.strip().lower()
+            matching_evs = [
+                ev for ev in evidence_records
+                if not q_ev_l or q_ev_l in f"{ev['evidence_id']} {ev['exact_passage']} {ev['related_entity']} {ev['source_document']}".lower()
+            ]
+            if matching_evs:
+                picked_idx = st.selectbox(
+                    "Trace Evidence Record",
+                    options=range(len(matching_evs)),
+                    format_func=lambda i: f"{matching_evs[i]['evidence_id']} · {matching_evs[i]['related_entity']} ({matching_evs[i]['source_document']} p.{matching_evs[i]['page_number']})",
+                    key="rep_ev_inspector_sel",
+                )
+                ev = matching_evs[picked_idx]
+                st.badge(f"{ev['evidence_type']} · Verified Source", color="green")
+                st.markdown(f"**Finding Ref:** `{ev['finding_id']}` · **Status:** `{ev['verification_status']}`")
+                st.markdown(f"**Source:** `{ev['source_document']}` (Page `{ev['page_number']}`)")
+                st.code(ev["exact_passage"], language="text")
+                b_ev1, b_ev2 = st.columns(2)
+                if b_ev1.button(
+                    f"Highlight Page {ev['page_number']}",
+                    type="primary",
+                    icon=":material/center_focus_strong:",
+                    width="stretch",
+                    key="rep_ev_sync_btn",
+                ):
+                    set_viewer_highlight(
+                        doc_index=int(ev.get("doc_index", 0)),
+                        page_number=int(ev.get("page_number", 1)),
+                        label=f"{ev['evidence_id']}: {ev['related_entity']}",
+                        target_text=str(ev.get("exact_passage", ""))[:80],
+                        role="selected",
+                    )
+                    st.rerun()
+                if b_ev2.button(
+                    f"Open Full Workspace",
+                    icon=":material/open_in_new:",
+                    width="stretch",
+                    key="rep_ev_jump_btn",
+                ):
+                    set_viewer_highlight(
+                        doc_index=int(ev.get("doc_index", 0)),
+                        page_number=int(ev.get("page_number", 1)),
+                        label=f"{ev['evidence_id']}: {ev['related_entity']}",
+                        target_text=str(ev.get("exact_passage", ""))[:80],
+                        role="selected",
+                    )
+                    st.switch_page("app_pages/document_analysis.py")
+            else:
+                st.info("No evidence records match active search filter.")
+
         st.subheader("Uploaded Document Inventory")
         inv_table_rows = [
             {
@@ -293,50 +491,16 @@ with tab_evidence:
         with st.expander(f"Pre-Report Quality Control Audit ({'Passed' if qc['passed'] else 'Review Limitations'})", expanded=False):
             st.dataframe(pd.DataFrame(qc["checks"]), hide_index=True, width="stretch", alt="Quality control checks")
 
-    with ev_right:
-        with st.container(border=True):
-            st.subheader("Live Evidence Trace Inspector")
-            st.caption("Select any extracted Evidence ID to read its verbatim quote and jump directly to the annotated document page.")
-            q_ev_l = dossier_query.strip().lower()
-            matching_evs = [
-                ev for ev in evidence_records
-                if not q_ev_l or q_ev_l in f"{ev['evidence_id']} {ev['exact_passage']} {ev['related_entity']} {ev['source_document']}".lower()
-            ]
-            if matching_evs:
-                picked_idx = st.selectbox(
-                    "Trace Evidence Record",
-                    options=range(len(matching_evs)),
-                    format_func=lambda i: f"{matching_evs[i]['evidence_id']} · {matching_evs[i]['related_entity']} ({matching_evs[i]['source_document']} p.{matching_evs[i]['page_number']})",
-                    key="rep_ev_inspector_sel",
-                )
-                ev = matching_evs[picked_idx]
-                st.badge(f"{ev['evidence_type']} · Conf {float(ev['extraction_confidence']):.0%}", color="blue")
-                st.markdown(f"**Finding Ref:** `{ev['finding_id']}` · **Status:** `{ev['verification_status']}`")
-                st.markdown(f"**Source:** `{ev['source_document']}` (Page `{ev['page_number']}`)")
-                st.code(ev["exact_passage"], language="text")
-                if st.button(
-                    f"Open Page {ev['page_number']} in Document Viewer",
-                    type="primary",
-                    icon=":material/open_in_new:",
-                    width="stretch",
-                    key="rep_ev_jump_btn",
-                ):
-                    st.session_state.pm_active_doc_index = int(ev.get("doc_index", 0))
-                    st.session_state.pm_active_page_num = int(ev.get("page_number", 1))
-                    st.switch_page("app_pages/document_analysis.py")
-            else:
-                st.info("No evidence records match active search filter.")
-
 with tab_exports:
-    st.subheader("Export Complete or Selected-Section 10-Section Report")
+    st.subheader("Export Complete or Selected-Section 15-Section Report")
     export_sec_nums = st.multiselect(
-        "Select PDF sections (leave all selected for complete 10-Section Report)",
+        "Select PDF sections (leave all selected for complete 15-Section Report)",
         options=[s["section_number"] for s in sections_10],
         default=[s["section_number"] for s in sections_10],
         format_func=lambda n: f"SEC-{n:02d}",
         key="rep_pdf_sec_select",
     )
-    with st.spinner(f"Building Black & Gold {active_mode} PDF Dossier..."):
+    with st.spinner(f"Building {active_mode} 15-Section PDF Dossier..."):
         try:
             pdf_bytes = generate_pdf_report(
                 session_res,

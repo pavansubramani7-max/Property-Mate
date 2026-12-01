@@ -577,27 +577,36 @@ def auto_detect_category(text: str, filename: str = "") -> Dict[str, Any]:
             rule_scores[category] = score
             matched_signals_by_cat[category] = hits
 
-    # Title/header boost (first 450 chars) so a Khata/EC citing a Sale Deed No. isn't misclassified as Sale Deed
-    header_l = lowered[:450]
+    # Title/header boost (first 360 chars) so an EC, Affidavit, or Khata citing a Sale/Mother Deed in body text
+    # stays anchored to its true document type
+    header_l = lowered[:360]
+    header_matches: set[str] = set()
     for category, patterns in CATEGORY_KEYWORD_SIGNALS.items():
         for phrase, weight in patterns:
             if weight >= 4.0 and phrase in header_l:
-                rule_scores[category] = rule_scores.get(category, 0.0) + (weight * 1.2)
+                rule_scores[category] = rule_scores.get(category, 0.0) + (weight * 2.2)
                 matched_signals_by_cat.setdefault(category, []).append(f"header:{phrase}")
+                header_matches.add(category)
 
     for hint, cat in _FILENAME_HINTS:
         if hint in fname_l:
-            rule_scores[cat] = rule_scores.get(cat, 0.0) + 1.4
+            rule_scores[cat] = rule_scores.get(cat, 0.0) + 1.8
             matched_signals_by_cat.setdefault(cat, []).append(f"filename:{hint}")
 
     max_rule = max(rule_scores.values(), default=1.0) or 1.0
     all_cats = set(ml_map.keys()) | set(rule_scores.keys())
     combined: Dict[str, float] = {}
+    rule_w = 0.60 if header_matches else 0.45
+    ml_w = 1.0 - rule_w
     for cat in all_cats:
         ml_part = ml_map.get(cat, 0.0)
         rule_part = rule_scores.get(cat, 0.0) / max_rule if cat in rule_scores else 0.0
         # Calibrated NumPy ML probabilities combined with multilingual legal signal priors
-        combined[cat] = (0.55 * ml_part) + (0.45 * rule_part)
+        combined[cat] = (ml_w * ml_part) + (rule_w * rule_part)
+
+    # Strong header/filename tie-break when a deed explicitly titles itself as Mother/Parent Deed
+    if any(k in lowered[:350] for k in ("mother deed", "parent deed", "ಮೂಲ ಪತ್ರ", "मूल विलेख")) or "mother" in fname_l:
+        combined["Mother Deed / Parent Deed"] = max(combined.get("Mother Deed / Parent Deed", 0.0), 0.92)
 
     ranked = sorted(combined.items(), key=lambda kv: kv[1], reverse=True)
     best_cat, best_raw = ranked[0]

@@ -25,6 +25,8 @@ def validate_mandatory_fields(
     found_types = {e.entity_type for e in entities}
     if survey_numbers:
         found_types.add("Survey number")
+    if any(loc in found_types for loc in ("Village", "Taluk", "District")):
+        found_types.add("Property location")
 
     missing: List[str] = []
     findings: List[SpellingFinding] = []

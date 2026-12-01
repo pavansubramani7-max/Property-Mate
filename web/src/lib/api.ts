@@ -3,7 +3,6 @@ import type {
   AuthUser,
   Conversation,
   ConversationMessage,
-  GovernmentPortalRecord,
   InvestigationJob,
   InvestigationRecord,
   LegitQueryResult,
@@ -156,8 +155,16 @@ export async function registerAccount(payload: {
   password: string;
   role: string;
   organisation: string;
+  access_code?: string;
+  require_approval?: boolean;
 }) {
-  return apiFetch("/api/v1/auth/register", {
+  return apiFetch<{
+    username: string;
+    full_name: string;
+    role: string;
+    pending_approval?: boolean;
+    message?: string;
+  }>("/api/v1/auth/register", {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -333,16 +340,12 @@ export async function createSyntheticCaseInvestigation(
 export async function submitInvestigationJob(
   files: File[],
   preferredLanguage: string,
-  conversationId?: string,
-  overrideLat?: number,
-  overrideLon?: number
+  conversationId?: string
 ) {
   const fd = new FormData();
   for (const f of files) fd.append("files", f);
   fd.append("preferred_language", preferredLanguage);
   if (conversationId) fd.append("conversation_id", conversationId);
-  if (overrideLat !== undefined) fd.append("override_lat", String(overrideLat));
-  if (overrideLon !== undefined) fd.append("override_lon", String(overrideLon));
   const data = await apiFetch<{ job: InvestigationJob }>("/api/v1/jobs/investigate", {
     method: "POST",
     body: fd,
@@ -358,11 +361,6 @@ export async function getJobStatus(jobId: string) {
 export async function getModelRegistry() {
   const data = await apiFetch<{ models: ModelRegistryItem[] }>("/api/v1/models/registry");
   return data.models;
-}
-
-export async function getGeospatialIntegrations() {
-  const data = await apiFetch<{ integrations: GovernmentPortalRecord[] }>("/api/v1/geospatial/integrations");
-  return data.integrations;
 }
 
 export async function uploadInvestigationFiles(

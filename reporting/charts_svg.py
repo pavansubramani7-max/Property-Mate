@@ -19,16 +19,17 @@ def build_risk_bar_svg(risk_index: PropertyEvidenceRiskIndex) -> str:
     lines = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">',
         f'<rect width="{w}" height="{h}" fill="#F8FAFC" rx="6" stroke="#D6DEE6"/>',
-        f'<text x="14" y="22" font-size="12" font-weight="bold" fill="#142D4E">Property Evidence Risk Index: {_esc(str(risk_index.overall_score))}/100 ({_esc(risk_index.risk_band)})</text>',
+        f'<text x="14" y="22" font-size="12" font-weight="bold" fill="#142D4E">Evidence Risk Domain Profile ({_esc(risk_index.risk_band)})</text>',
     ]
     for i, (cat, score) in enumerate(cats):
         y = 38 + i * 28
         bar_w = int(max(4.0, (score / 100.0) * 250.0))
         color = "#C93B3B" if score >= 60 else ("#C97A16" if score >= 35 else "#237A57")
+        band_lbl = "High" if score >= 60 else ("Moderate" if score >= 35 else "Clear")
         lines.append(f'<text x="14" y="{y + 13}" font-size="10" fill="#1E293B">{_esc(cat[:30])}</text>')
         lines.append(f'<rect x="200" y="{y + 2}" width="250" height="14" fill="#E2E8F0" rx="3"/>')
         lines.append(f'<rect x="200" y="{y + 2}" width="{bar_w}" height="14" fill="{color}" rx="3"/>')
-        lines.append(f'<text x="460" y="{y + 13}" font-size="10" font-weight="bold" fill="#142D4E">{score:.0f}/100</text>')
+        lines.append(f'<text x="460" y="{y + 13}" font-size="10" font-weight="bold" fill="#142D4E">{band_lbl}</text>')
     lines.append("</svg>")
     return "\n".join(lines)
 

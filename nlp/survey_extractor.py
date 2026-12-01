@@ -12,7 +12,7 @@ from nlp.text_cleaner import repair_indic_pdf_spacing
 
 # Matches single or comma/'and'-separated survey numbers after any English/Kannada/Hindi survey label
 SURVEY_LIST_CONTEXT_RE = re.compile(
-    r"(?i)(?:(?:old|new|re-?)?\s*survey\s*(?:nos?\.?|numbers?)(?:\s+and\s+sub[\-\s]?division)?|sy\.?\s*nos?\.?|s\.?\s*nos?\.?|"
+    r"(?i)(?:(?:old|new|re-?)?\s*survey\s*(?:nos?\.?|numbers?)(?:\s+and\s+sub[\-\s]?division)?|sy\.?\s*nos?\.?|(?<![A-Za-z.])s\.?\s*nos?\.?|"
     r"khasra\s*(?:nos?\.?|numbers?)?|ಸರ್(?:ವೆ|ವೇ)\s*(?:ನಂಬರ್|ನಂ\.?|ಸಂಖ್ಯೆ)|ಸ\.ನಂ\.?|सर्वे\s*(?:नं\.?|सं\.?|संख्या)|"
     r"खसरा\s*(?:नं\.?|सं\.?|संख्या)?|சர்வே\s*(?:எண்|நெ\.?)|புல\s*எண்|సర్వే\s*(?:నెం\.?|నంబర్)|"
     r"സർവേ\s*(?:നമ്പർ|നം\.?))[ \t]*[:\-]?[ \t\n]*"

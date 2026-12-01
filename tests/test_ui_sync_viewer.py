@@ -1,0 +1,198 @@
+"""UI clarity, browser tabs, semantic multi-highlight & Document-Synchronised Viewer regression tests."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PIL import Image
+from streamlit.testing.v1 import AppTest
+
+from core.privacy_manager import cleanup_session_temp_dir
+from core.workflow_manager import build_sample_sale_deed_pdf, run_verification_session
+from database.models import BoundingBox
+from ocr.bounding_boxes import SEMANTIC_HIGHLIGHT_COLORS, render_annotated_page
+from reporting.annotation_manager import get_semantic_page_annotations, resolve_field_highlights
+
+APP_PATH = str(Path(__file__).resolve().parent.parent / "app.py")
+
+
+def test_semantic_4color_multi_highlights_and_coordinate_honesty() -> None:
+    sid = "test_ui_sync_highlights"
+    pdf_bytes = build_sample_sale_deed_pdf()
+    session_res, _w, errs = run_verification_session(
+        session_id=sid,
+        owner_username="demo_user",
+        uploaded_items=[("sample_sale_deed.pdf", pdf_bytes, "Sale Deed")],
+        documents_related=None,
+    )
+    try:
+        assert errs == []
+        doc = session_res.documents[0]
+        assert set(SEMANTIC_HIGHLIGHT_COLORS.keys()) == {"selected", "discrepancy", "uncertain", "context"}
+
+        semantic = get_semantic_page_annotations(doc, 1)
+        assert set(semantic.keys()) == {"selected", "discrepancy", "uncertain", "context"}
+        assert len(semantic["context"]) >= 1
+
+        # Exact survey number resolution navigates to correct page and locates boxes
+        sy = doc.survey_numbers[0]
+        pg_num, boxes, status = resolve_field_highlights(doc, survey_id=sy.survey_id, target_text=sy.normalized_number)
+        assert pg_num == sy.page_number
+        assert status == "exact"
+        assert len(boxes) >= 1
+
+        # Unrelated/non-existent text never highlights an approximate unrelated passage
+        pg_miss, miss_boxes, miss_status = resolve_field_highlights(
+            doc, page_number=1, target_text="UNRELATED_NONEXISTENT_TOKEN_XYZ_999"
+        )
+        assert pg_miss == 1
+        assert miss_boxes == []
+        assert miss_status == "unavailable"
+
+        # Multiple simultaneous green selected boxes render without altering original document bytes
+        img_path = Path(doc.pages[0].image_path)
+        orig_bytes = img_path.read_bytes()
+        multi_boxes = [
+            BoundingBox(x=40, y=60, width=120, height=24, page_number=1),
+            BoundingBox(x=40, y=100, width=150, height=24, page_number=1),
+        ]
+        rendered = render_annotated_page(
+            img_path,
+            semantic_groups=semantic,
+            selected_boxes=multi_boxes,
+            selected_role="selected",
+        )
+        assert isinstance(rendered, Image.Image)
+        assert img_path.read_bytes() == orig_bytes
+    finally:
+        cleanup_session_temp_dir(sid)
+
+
+def test_apptest_tabs_sync_button_and_state_preservation() -> None:
+    at = AppTest.from_file(APP_PATH, default_timeout=20).run()
+    assert not at.exception
+    at.text_input(key="login_username").set_value("demo_user")
+    at.text_input(key="login_password").set_value("User@PropertyMate1")
+    at.form_submit_button[0].click().run()
+    assert not at.exception
+
+    # Run sample deed -> opens Document analysis with 6 reorganised browser tabs
+    at.button(key="dash_sample_btn").click().run()
+    assert not at.exception
+    assert any("Document analysis" in t.value for t in at.title)
+    assert len(at.tabs) == 6
+
+    # Clicking Locate on a survey number on page 2 navigates viewer to page 2 and highlights without rerunning OCR
+    locate_survey_btns = [b for b in at.button if (b.key or "").startswith("loc_sy_")]
+    assert locate_survey_btns, "Expected survey Locate button in Property Details tab"
+    docs_before = at.session_state["pm_verification_session"].documents
+    locate_survey_btns[0].click().run()
+    assert not at.exception
+    assert at.session_state["pm_verification_session"].documents is docs_before
+    focus = at.session_state["pm_highlight_focus"]
+    assert focus["page_number"] >= 1
+    assert focus["role"] == "selected"
+    assert at.session_state["pm_active_page_num"] == focus["page_number"]
+
+    # Clearing highlight keeps the current page open cleanly
+    clr_btns = [b for b in at.button if (b.key or "").startswith("doc_viewer_clr_")]
+    if clr_btns:
+        clr_btns[0].click().run()
+        assert not at.exception
+        assert "pm_highlight_focus" not in at.session_state
+
+    # Page Next preserves document session cleanly
+    next_btn = [b for b in at.button if b.key == "doc_viewer_next"]
+    if next_btn and not next_btn[0].disabled:
+        next_btn[0].click().run()
+        assert not at.exception
+        assert at.session_state["pm_active_page_num"] >= 2
+
+    # Switch to Complete Reports and confirm side-by-side sync viewer works cleanly
+    at.switch_page("app_pages/analysis_report.py").run()
+    assert not at.exception
+    assert any("Complete Reports" in t.value for t in at.title)
+    sync_cb = [c for c in at.checkbox if c.key == "rep_show_sync_doc"]
+    assert sync_cb
+    sync_cb[0].check().run()
+    assert not at.exception
+
+
+def test_contextual_nlp_learning_tooltips_honest_and_accessible() -> None:
+    from utils.ui_helpers import NLP_LEARNING_CATALOG, nlp_tooltip_plain_text, render_nlp_tooltip_html
+
+    assert len(NLP_LEARNING_CATALOG) >= 12
+    for key, entry in NLP_LEARNING_CATALOG.items():
+        assert entry["concept"].strip(), f"Missing concept for {key}"
+        assert entry["how_it_works"].strip(), f"Missing how_it_works for {key}"
+        assert entry["helps_you"].strip(), f"Missing helps_you for {key}"
+        combined = " ".join(entry.values()).lower()
+        assert "guarantee" not in combined or "not a legal title guarantee" in combined
+        assert "fraud" not in combined
+
+        plain = nlp_tooltip_plain_text(key)
+        assert "NLP Concept Used:" in plain
+        assert "How It Works:" in plain
+        assert "How This Helps You:" in plain
+
+        html_out = render_nlp_tooltip_html(key, heading_html="<span>Test</span>")
+        assert 'class="pm-tip-wrap"' in html_out or "class='pm-tip-wrap'" in html_out
+        assert "tabindex='0'" in html_out
+        assert "1. NLP Concept Used" in html_out
+        assert "2. How It Works" in html_out
+        assert "3. How This Helps You" in html_out
+
+    # Rule-based modules must never be misrepresented as deep neural transformers
+    assert "rule-based" in NLP_LEARNING_CATALOG["owner_extraction"]["concept"].lower()
+    assert "regex" in NLP_LEARNING_CATALOG["survey_extraction"]["concept"].lower()
+
+    css_txt = (Path(__file__).resolve().parent.parent / "styles" / "main.css").read_text(encoding="utf-8")
+    assert ".pm-tip-wrap:hover .pm-tip-popover" in css_txt
+    assert ".pm-tip-wrap:focus .pm-tip-popover" in css_txt
+    assert "@media (max-width: 720px)" in css_txt
+
+
+def test_optimized_analysis_sections_deduplicated_and_table_driven() -> None:
+    from reporting.dossier_builder import build_10_section_investigation_report
+
+    sid = "test_opt_sections"
+    pdf_bytes = build_sample_sale_deed_pdf()
+    session_res, _w, errs = run_verification_session(
+        session_id=sid,
+        owner_username="demo_user",
+        uploaded_items=[("sample_sale_deed.pdf", pdf_bytes, "Sale Deed")],
+        documents_related=None,
+    )
+    try:
+        assert errs == []
+        dossier = build_10_section_investigation_report(session_res)
+        # Backend schema preserved while UI view distills into non-overlapping core sections
+        assert len(dossier["sections_15"]) == 15
+        assert len(dossier["sections_10"]) == 10
+        opt = dossier["sections_optimized"]
+        assert 4 <= len(opt) <= 7
+        assert [s["section_number"] for s in opt] == list(range(1, len(opt) + 1))
+
+        titles = [s["title"] for s in opt]
+        assert len(titles) == len(set(titles))
+        assert "Ownership Details, Parties & Chronology" in titles
+        assert "Property Identification, Survey & Boundaries" in titles
+        assert "Document Consistency & Discrepancies" in titles
+        assert "Missing Information & Verification Checklist" in titles
+
+        # Redundant duplicate standalone sections must be excluded from sections_optimized
+        joined_titles = " | ".join(titles).lower()
+        assert "executive property intelligence" not in joined_titles
+        assert "stamp duty" not in joined_titles
+        assert "closing protocol" not in joined_titles
+
+        # Every table row inside Consistency has explicit standardized Status labels
+        sec_cons = next(s for s in opt if s["title"] == "Document Consistency & Discrepancies")
+        for tb in sec_cons["tables"]:
+            for row in tb["rows"]:
+                st_val = row.get("Status") or row.get("Readability")
+                assert st_val in {"Match", "Verified Match", "Discrepancy", "Review Required", "Missing"}
+    finally:
+        cleanup_session_temp_dir(sid)
+
+

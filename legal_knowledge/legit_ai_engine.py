@@ -174,7 +174,6 @@ def _build_visual_payloads(
     payload: Dict[str, Any] = {}
     if dossier:
         suit = dossier.get("suitability", {})
-        geo = dossier.get("geospatial", {})
         if suit:
             payload["suitability_breakdown"] = {
                 "score": suit.get("suitability_score", 0),
@@ -183,13 +182,6 @@ def _build_visual_payloads(
                 "weights": suit.get("weights", {}),
                 "deductions": suit.get("deduction_ledger", []),
                 "critical_overrides": suit.get("critical_overrides", []),
-            }
-        if geo:
-            payload["geospatial_map"] = {
-                "coordinates": geo.get("coordinates", {}),
-                "findings": geo.get("geospatial_findings", [])[:8],
-                "dataset_name": geo.get("dataset_name", ""),
-                "dataset_update_date": geo.get("dataset_update_date", ""),
             }
         payload["chronology_timeline"] = dossier.get("events", [])[:20]
         payload["dossier_summary"] = {
@@ -329,7 +321,6 @@ def run_legit_ai_query(
             for mr in dossier.get("missing_records", [])[:6]:
                 missing_warnings.append(str(mr))
             suit = dossier.get("suitability") or {}
-            geo = dossier.get("geospatial") or {}
             temp = dossier.get("temporal_analysis") or {}
             ql_d = q.lower()
 
@@ -346,41 +337,17 @@ def run_legit_ai_query(
                 )
                 inferences.append(suit.get("score_calculation_explanation", "Documentary assessment only; verify originals before closing."))
 
-            if any(w in ql_d for w in ("lake", "drain", "sewage", "flood", "distance", "far", "water", "location", "coordinate", "latitude", "longitude")):
-                c_info = geo.get("coordinates", {})
-                g_rows = geo.get("geospatial_findings", [])
-                w_rows = [g for g in g_rows if g.get("feature_kind") in {"lake", "stormwater_drain", "sewage_infrastructure", "flood_zone", "waterbody"}]
-                if not c_info.get("found"):
-                    answer_sections.append(
-                        f"### Geospatial & Waterbody Proximity Screening\n"
-                        f"- **Coordinate Status:** `{c_info.get('validation_status', 'MISSING_COORDINATES')}` — {c_info.get('warning', 'No coordinates detected in uploaded documents.')}\n"
-                        f"- Supply verified latitude/longitude coordinates to measure proximity against {geo.get('dataset_name', 'reference GIS datasets')}."
-                    )
-                else:
-                    lines_g = [
-                        f"- **{g['feature_name']}** ({g.get('feature_kind', '').replace('_', ' ').title()}): `{g['distance_meters']} m` away · Status: `{g['verification_status']}` · Dataset: `{g['source_dataset']}` ({g['dataset_update_date']})"
-                        for g in (w_rows[:4] or g_rows[:4])
-                    ]
-                    answer_sections.append(
-                        f"### Geospatial & Environmental Screening\n"
-                        f"- **Coordinates Evaluated:** `{c_info.get('lat')}, {c_info.get('lon')}` (`{c_info.get('validation_status')}` from `{c_info.get('source_document')}`)\n"
-                        + "\n".join(lines_g)
-                        + f"\n- **Note:** {geo.get('screening_disclaimer', '')}"
-                    )
-
-            if any(w in ql_d for w in ("seller", "same person", "owner", "title", "mortgage", "released", "survey", "rtc", "government land", "missing")):
+            if any(w in ql_d for w in ("seller", "same person", "owner", "title", "mortgage", "released", "survey", "rtc", "government land", "missing", "error", "discrepancy")):
                 anoms = temp.get("anomalies", [])
                 if anoms:
                     contradiction_warnings.extend(f"[{a['anomaly_type']}] {a['summary']}" for a in anoms)
-                sec5_alerts = [s["title"] for s in geo.get("document_environmental_signals", []) if s.get("signal_category") == "govt_land_indicator"]
+                for f in (dossier.get("all_findings") or [])[:8]:
+                    if str(f.get("Severity", "")).lower() in {"potential_error", "review_required", "review"}:
+                        contradiction_warnings.append(f"[{f.get('Document')} p.{f.get('Page')}] {f.get('Field')}: {f.get('Explanation')}")
                 if "government land" in ql_d or "restriction" in ql_d:
                     answer_sections.append(
                         "### Government Land & Regulatory Check\n"
-                        + (
-                            "- Detected restriction signals in uploaded text: " + "; ".join(sec5_alerts)
-                            if sec5_alerts
-                            else "- Uploaded documents do NOT contain an explicit government-land restriction keyword; however, live Bhoomi RTC, Mutation, and Acquisition registers must still be verified independently."
-                        )
+                        "- Live Bhoomi RTC, Mutation, and Acquisition registers must be verified independently at official state portals."
                     )
 
             if intent == "risk_dossier" or any(w in ql_d for w in ("report", "dossier", "summary", "10 section", "10-section")):
@@ -442,7 +409,7 @@ def run_legit_ai_query(
         if intent == "greeting":
             answer_sections.append(
                 "Hello! I am **LEGIT AI**, the central intelligence engine of Property-Mate.\n\n"
-                "Ask me **general property, statutory, financial, or geospatial questions**, or **upload property documents** "
+                "Ask me **general property, statutory, or financial questions**, or **upload property documents** "
                 "(Sale Deeds, Mother Deeds, Khata, Encumbrance Certificates, RTC) to generate a complete **10-Section Property Intelligence Report**, "
                 "100-point Purchase Suitability Score, and source-linked evidence citations."
             )
@@ -570,7 +537,7 @@ def _localize_and_finalize(
     if citations or extracted_facts:
         follow_ups = [
             "Is this property safe to purchase and why has the suitability score changed?",
-            "How far is the nearest lake or drain, and which documents are missing?",
+            "What document errors, missing records, or title contradictions were detected?",
             "Generate the complete 10-Section Property Intelligence Report summary",
         ]
     elif intent == "financial_math":

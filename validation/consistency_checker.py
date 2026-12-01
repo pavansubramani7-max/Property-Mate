@@ -8,6 +8,7 @@ from typing import List, Optional, Tuple
 
 from database.models import ExtractedEntity, PageResult, SpellingFinding, StatusIndicator
 from nlp.date_extractor import parse_date_safe
+from utils.text_utils import extract_clean_sentence
 
 
 def _parse_sqft(extent_text: str) -> float | None:
@@ -69,13 +70,6 @@ _FULL_FILE_RISK_SIGNALS: List[Tuple[str, str, re.Pattern[str], StatusIndicator, 
         "Mortgage or MODT charge indicator found in document text; verify registered Release/Reconveyance Deed & CERSAI closure.",
     ),
     (
-        "Environmental / Drain / Flood Risk",
-        "environmental_flag",
-        re.compile(r"(?i)\b(?:stormwater\s+drain|rajakaluve|unsurveyed\s+wetland|lake\s+buffer|nala\s+encroachment|sewage\s+treatment|stp\s+buffer|flood\s+zone|waterlogged)\b"),
-        StatusIndicator.REVIEW_REQUIRED,
-        "Environmental proximity or drainage/wetland reference found inside text; verify against Village Map, FMB & KTCDA buffer survey.",
-    ),
-    (
         "Incomplete / Blank Field Placeholder",
         "blank_placeholder",
         re.compile(r"(?i)(?:_{4,}|\[blank\]|\bto\s+be\s+filled\b|\btbd\b)"),
@@ -85,8 +79,9 @@ _FULL_FILE_RISK_SIGNALS: List[Tuple[str, str, re.Pattern[str], StatusIndicator, 
 ]
 
 _NEGATION_GUARD_RE = re.compile(
-    r"(?i)(?:free\s+from\s+(?:all\s+)?(?:encumbrances?|litigations?|disputes?|charges?)|"
-    r"no\s+pending\s+(?:suit|litigation|dispute|mortgage|encumbrance)|nil\s+encumbrance)"
+    r"(?i)(?:free\s+from\s+(?:all\s+)?(?:encumbrances?|litigations?|disputes?|charges?|mortgages?|modt|liens?)|"
+    r"no\s+pending\s+(?:suit|litigation|dispute|mortgage|encumbrance)|nil\s+encumbrance|"
+    r"(?:without|no|free\s+from)\s+(?:any\s+)?b[\-\s]?khata|(?:no|nil|zero)\s+(?:mortgage|modt|charge|litigation|arrears))"
 )
 
 
@@ -152,7 +147,7 @@ def check_internal_consistency(
                     )
                 )
 
-    # 3. Registration Date earlier than Document Execution Date inside the same file
+    # 3. Registration Date vs Document Execution Date checks (Sec. 23 Registration Act)
     doc_dates = [(e, parse_date_safe(e.corrected_value or e.original_value)) for e in entities if e.entity_type == "Document date"]
     reg_dates = [(e, parse_date_safe(e.corrected_value or e.original_value)) for e in entities if e.entity_type == "Registration date"]
     valid_dd = [(e, dt) for e, dt in doc_dates if dt is not None]
@@ -178,6 +173,45 @@ def check_internal_consistency(
                     bbox=re_ent.bbox,
                 )
             )
+        elif (r_dt - d_dt).days > 125 and (r_dt - d_dt).days <= 3650:
+            findings.append(
+                SpellingFinding(
+                    finding_id=f"cons_{uuid.uuid4().hex[:8]}",
+                    field_name="Late Registration Window",
+                    extracted_text=f"Reg: {re_ent.original_value}",
+                    reference_text=f"Exec: {de_ent.original_value}",
+                    suggested_correction=None,
+                    finding_type="date_inconsistency",
+                    severity=StatusIndicator.REVIEW_REQUIRED,
+                    page_number=re_ent.page_number,
+                    explanation=(
+                        f"Registration occurred {(r_dt - d_dt).days} days after execution (>4-month statutory limit under Sec. 23 Registration Act); verify condonation endorsement."
+                    ),
+                    bbox=re_ent.bbox,
+                )
+            )
+
+    # 3b. Partial or duplicate four-side boundaries inside same document
+    bnd_ents = [e for e in entities if e.entity_type.startswith("Boundary (")]
+    if 1 <= len({e.entity_type for e in bnd_ents}) < 4:
+        missing_dirs = [
+            d for d in ("North", "South", "East", "West")
+            if f"Boundary ({d})" not in {e.entity_type for e in bnd_ents}
+        ]
+        findings.append(
+            SpellingFinding(
+                finding_id=f"cons_{uuid.uuid4().hex[:8]}",
+                field_name="Incomplete Schedule Boundaries",
+                extracted_text=bnd_ents[0].original_value,
+                reference_text=f"Missing: {', '.join(missing_dirs)}",
+                suggested_correction=None,
+                finding_type="boundary_mismatch",
+                severity=StatusIndicator.REVIEW_REQUIRED,
+                page_number=bnd_ents[0].page_number,
+                explanation=f"Property schedule extracted {4 - len(missing_dirs)} of 4 directions; missing direction(s): {', '.join(missing_dirs)}. Verify full four-side chakbandi schedule.",
+                bbox=bnd_ents[0].bbox,
+            )
+        )
 
     # 4. Seller and Buyer identity overlap in same document
     sellers = {(e.corrected_value or e.original_value).strip().lower(): e for e in entities if e.entity_type == "Seller"}
@@ -225,6 +259,11 @@ def check_internal_consistency(
                         if tok.text.lower().strip(".,;:") == target_word:
                             tok_bbox = tok.bbox
                             break
+                    sentence = extract_clean_sentence(txt, m.start(), m.end(), max_len=280)
+                    sent_key = (ftype, sentence.lower(), pg.page_number)
+                    if sent_key in seen:
+                        continue
+                    seen.add(sent_key)
                     findings.append(
                         SpellingFinding(
                             finding_id=f"cons_{uuid.uuid4().hex[:8]}",
@@ -235,10 +274,55 @@ def check_internal_consistency(
                             finding_type=ftype,
                             severity=sev,
                             page_number=pg.page_number,
-                            explanation=f"{note} [Matched '{m.group(0)}' on page {pg.page_number}]",
+                            explanation=f"{note} Sentence: \"{sentence}\"",
                             bbox=tok_bbox,
                         )
                     )
-                    break  # one clear representative hit per defect type per page
+
+        # 6. Contradictory internal declarations (Nil Encumbrance vs Active Charge, A-Khata vs B-Khata)
+        nil_match = re.search(r"(?i)(?:free\s+from\s+all\s+encumbrances|nil\s+encumbrance)", combined_low)
+        charge_match = re.search(r"(?i)(?:mortgage\s+created|modt|active\s+charge|charge\s+subsisting|unreleased\s+mortgage)", combined_low)
+        if nil_match and charge_match and not has_release_evidence:
+            charge_ctx = combined_low[max(0, charge_match.start() - 55) : min(len(combined_low), charge_match.end() + 40)]
+            if not _NEGATION_GUARD_RE.search(charge_ctx):
+                nil_pg = next((p.page_number for p in pages if nil_match.group(0).lower() in (p.raw_text or "").lower()), 1)
+                pg_txt_nil = next((p.raw_text or "" for p in pages if p.page_number == nil_pg), "")
+                real_nil = re.search(re.escape(nil_match.group(0)), pg_txt_nil, re.I)
+                exact_nil = real_nil.group(0) if real_nil else nil_match.group(0)
+                findings.append(
+                    SpellingFinding(
+                        finding_id=f"cons_{uuid.uuid4().hex[:8]}",
+                        field_name="Contradictory Encumbrance Declaration",
+                        extracted_text=exact_nil,
+                        reference_text=charge_match.group(0),
+                        suggested_correction=None,
+                        finding_type="encumbrance_flag",
+                        severity=StatusIndicator.POTENTIAL_ERROR,
+                        page_number=nil_pg,
+                        explanation=f"Document states '{exact_nil}' on p.{nil_pg} while also referencing '{charge_match.group(0)}' without discharge evidence.",
+                    )
+                )
+        akhata_m = re.search(r"(?i)a[\-\s]?khata", combined_low)
+        bkhata_m = re.search(r"(?i)(?:b[\-\s]?khata|b[\-\s]?register)", combined_low)
+        if akhata_m and bkhata_m:
+            b_ctx = combined_low[max(0, bkhata_m.start() - 35) : min(len(combined_low), bkhata_m.end() + 25)]
+            if not _NEGATION_GUARD_RE.search(b_ctx):
+                bk_pg = next((p.page_number for p in pages if bkhata_m.group(0).lower() in (p.raw_text or "").lower()), 1)
+                pg_txt_bk = next((p.raw_text or "" for p in pages if p.page_number == bk_pg), "")
+                real_bk = re.search(re.escape(bkhata_m.group(0)), pg_txt_bk, re.I)
+                exact_bk = real_bk.group(0) if real_bk else bkhata_m.group(0)
+                findings.append(
+                    SpellingFinding(
+                        finding_id=f"cons_{uuid.uuid4().hex[:8]}",
+                        field_name="Contradictory Khata Classification",
+                        extracted_text=exact_bk,
+                        reference_text=akhata_m.group(0),
+                        suggested_correction=None,
+                        finding_type="regulatory_classification_flag",
+                        severity=StatusIndicator.POTENTIAL_ERROR,
+                        page_number=bk_pg,
+                        explanation=f"Document contains conflicting '{akhata_m.group(0)}' and '{exact_bk}' references; verify official BBMP / e-Swathu Khata status.",
+                    )
+                )
 
     return findings

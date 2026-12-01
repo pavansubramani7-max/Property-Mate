@@ -166,11 +166,11 @@ def build_pdf_report_bytes(
         f"<p><strong>Outcome:</strong> {_esc(outcome_str)}</p></div>"
     )
     parts.append(f"<h2>{t_lbl('Consolidated Multilingual Property Intelligence & Due Diligence Report')}</h2>")
-    canonical_secs = (dossier or {}).get("sections_10") or (dossier or {}).get("sections") or []
+    canonical_secs = (dossier or {}).get("sections_15") or (dossier or {}).get("sections") or (dossier or {}).get("sections_10") or []
     if canonical_secs:
         keep_nums = set(selected_sections) if selected_sections else {s["section_number"] for s in canonical_secs}
         toc_items = "".join(f"<li>{_esc(s['title'])}</li>" for s in canonical_secs if s["section_number"] in keep_nums)
-        parts.append(f"<div class='toc-box'><strong>10-Section Report Table of Contents ({len(keep_nums)} Sections Included)</strong><ul>{toc_items}</ul></div>")
+        parts.append(f"<div class='toc-box'><strong>15-Section Report Table of Contents ({len(keep_nums)} Sections Included)</strong><ul>{toc_items}</ul></div>")
     parts.append(
         "<table>"
         f"<tr><th>{t_lbl('Field')}</th><th>{t_lbl('Value')}</th></tr>"
@@ -179,7 +179,7 @@ def build_pdf_report_bytes(
         f"<tr><td>{t_lbl('Language')}</td><td>{t_lbl(report_mode)} · {_esc(lang)}</td></tr>"
         f"<tr><td>{t_lbl('Documents')}</td><td>{t_lbl(str(len(session_res.documents)))} · {t_lbl('Pages')}: {t_lbl(str(sum(d.page_count for d in session_res.documents)))}</td></tr>"
         f"<tr><td>Model / Risk Versions</td><td>{_esc(get_model_version('ner_extractor'))} · {_esc(risk_idx.model_version)} · {_esc(get_model_version('evidence_validator'))}</td></tr>"
-        f"<tr><td>Property Evidence Risk Index</td><td><strong>{_esc(str(risk_idx.overall_score))}/100</strong> ({t_body(risk_idx.risk_band)})</td></tr>"
+        f"<tr><td>Evidence Risk Band</td><td><strong>{t_body(risk_idx.risk_band)}</strong></td></tr>"
         "</table>"
     )
     parts.append(
@@ -438,11 +438,11 @@ def build_pdf_report_bytes(
     else:
         parts.append(f"<p>{t_body('No human lawyer review entries have been recorded on this report version yet.')}</p>")
 
-    # Render Complete Canonical 10-Section Property Intelligence Report when provided
-    canonical_secs = (dossier or {}).get("sections_10") or (dossier or {}).get("sections") or []
+    # Render Complete Canonical 15-Section Property Intelligence Report when provided
+    canonical_secs = (dossier or {}).get("sections_15") or (dossier or {}).get("sections") or (dossier or {}).get("sections_10") or []
     if canonical_secs:
         keep_nums = set(selected_sections) if selected_sections else {s["section_number"] for s in canonical_secs}
-        parts.append("<h2>Complete 10-Section Property Intelligence &amp; Decision Report</h2>")
+        parts.append("<h2>Complete 15-Section Property Intelligence &amp; Decision Report</h2>")
         for sec in canonical_secs:
             if sec["section_number"] not in keep_nums:
                 continue

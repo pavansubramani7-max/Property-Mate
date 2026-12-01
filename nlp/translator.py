@@ -884,11 +884,164 @@ _EXTRA_INDIC_TO_ENGLISH: Dict[str, str] = {
     "ಉತಾರ": "RTC / Pahani",
     "ಹಕ್ಕು ಬದಲಾವಣೆ": "mutation register",
     "ಭೂ ಪರಿವರ್ತನೆ": "land conversion order",
+    "ಪ್ರಮಾಣಪತ್ರ ಉಲ್ಲೇಖ ಸಂಖ್ಯೆ": "Certificate Reference No.",
+    "ಪ್ರಮಾಣಪತ್ರದ ವಿವರ": "Certificate Details",
+    "ಪ್ರಮಾಣಪತ್ರ": "Certificate",
+    "ಹಾಲಿ ಖಾತೆದಾರರ ಹೆಸರು": "Current Khatedar Name",
+    "ಹಿಂದಿನ ಖಾತೆದಾರರ ಹೆಸರು": "Previous Khatedar Name",
+    "ಖಾತಾ ವಿವರದ ಶೀರ್ಷಿಕೆ": "Khata Field",
+    "ನಮೂದಿಸಲಾದ ಅಧಿಕೃತ ವಿವರ": "Recorded Official Detail",
+    "ಆಸ್ತಿಯ ಸ್ವರೂಪ ಮತ್ತು ಬಳಕೆ": "Property Nature & Usage",
+    "ಖಾಲಿ ನಿವೇಶನ": "Vacant Site",
+    "ಭೂಪರಿವರ್ತಿತ ವಸತಿ ನಿವೇಶನ": "Converted Residential Site",
+    "ಭೂಪರಿವರ್ತಿತ ವಸತಿ ಉದ್ದೇಶ": "Converted Residential Purpose",
+    "ಭೂಪರಿವರ್ತನೆ ಆದೇಶ ಸಂಖ್ಯೆ": "Land Conversion Order No.",
+    "ಜಿಲ್ಲಾಧಿಕಾರಿಗಳು": "Deputy Commissioner",
+    "ಗ್ರಾಮ ಪಂಚಾಯತಿ ರಸ್ತೆ": "Gram Panchayat Road",
+    "ಗ್ರಾಮ ಪಂಚಾಯತಿ": "Gram Panchayat",
+    "ರಾಜಕಾಲುವೆ ಮೀಸಲು ಪ್ರದೇಶ": "Rajakaluve Buffer Zone",
+    "ಉಳಿಕೆ ಭಾಗ": "Remaining Portion",
+    "ಅವರ ಜಮೀನು": "Land of",
+    "ಅವರ ನಿವೇಶನ": "Site of",
+    "ಸ್ವಾಧೀನ ಹಸ್ತಾಂತರ": "Handover of Possession",
+    "ಋಣಭಾರ ರಹಿತ ಘೋಷಣೆ": "Encumbrance-Free Declaration",
+    "ನಷ್ಟಪರಿಹಾರ ಕರಾರು": "Indemnity Clause",
+    "ಷೆಡ್ಯೂಲ್ ವಿವರ": "Schedule Details",
+    "ವಿವರದ ಶೀರ್ಷಿಕೆ": "Detail Title",
+    "ಆಸ್ತಿಯ ನಿಖರ ಮಾಹಿತಿ": "Exact Property Details",
+    "ಜಿಲ್ಲೆ ಮತ್ತು ತಾಲ್ಲೂಕು": "District and Taluk",
+    "ಹೋಬಳಿ ಮತ್ತು ಗ್ರಾಮ": "Hobli and Village",
+    "ಸರ್ವೆ ನಂಬರ್ ಮತ್ತು ಉಪ-ವಿಭಾಗ": "Survey Number & Subdivision",
+    "ಸರ್ವೆ ನಂಬರ್": "Survey Number",
+    "ಒಟ್ಟು ವಿಸ್ತೀರ್ಣ": "Total Extent",
+    "ವಿಸ್ತೀರ್ಣ": "Extent",
+    "ನಿಖರವಾಗಿ": "exact",
+    "ಸಾಕ್ಷಿದಾರರ ದೃಢೀಕರಣ": "Witness Attestation",
+    "ಸಾಕ್ಷಿದಾರರ ಪೂರ್ಣ ಹೆಸರು ಮತ್ತು ವಿಳಾಸ": "Witness Full Name & Address",
+    "ಸಾಕ್ಷಿದಾರರ ಸಹಿ": "Witness Signature",
+    "ಕರಡು ತಯಾರಿಸಿದವರು": "Drafted by",
+    "ವಕೀಲರು": "Advocate",
+    "ಮಾರ್ಗಸೂಚಿ ಮೌಲ್ಯ": "Guidance Value",
+    "ಕ್ರಯದ ಮೌಲ್ಯ": "Sale Consideration",
+    "ಕ್ರಯದ ಮೊತ್ತ": "Sale Consideration",
+    "ಮುದ್ರಾಂಕ ಶುಲ್ಕ": "Stamp Duty",
+    "ನೋಂದಣಿ ಶುಲ್ಕ": "Registration Fee",
+    "ದಸ್ತಾವೇಜು ಹಾಳೆ": "Document Sheet",
+    "ದಸ್ತಾವೇಜನ್ನು": "document",
+    "ನೋಂದಣಿ ಹಾಗೂ ಮುದ್ರಾಂಕ ಇಲಾಖೆ": "Registration & Stamps Department",
+    "ಕರ್ನಾಟಕ ಸರ್ಕಾರ": "Government of Karnataka",
+    "ಸರ್ಕಾರದ": "Government of",
+    "ಆದೇಶ ಸಂಖ್ಯೆ": "Order No.",
+    "ಪಾವತಿಸಿದ": "Paid",
+    "ಒಟ್ಟು": "Total",
+    "ಪುಸ್ತಕ": "Book",
+    "ಸಿ.ಡಿ.": "C.D.",
+    "ಬರೆದುಕೊಟ್ಟ": "executed",
+    "ಮುದ್ರಿಸಲಾಗಿದೆ": "printed",
+    "ಕಾಲ್ಪನಿಕ ಮಾದರಿ": "Sample Specimen",
+    "ಕಾಲ್ಪನಿಕ ದಾಖಲೆ": "Sample Document",
+    "ಈ": "this",
+    "ಹಾಗೂ": "and",
+    "ಪ್ರಕಾರ": "as per",
+    "ಇಲಾಖೆ": "Department",
+    "ಬೆಲೆ": "Price",
+    "ಪಾವತಿ": "Payment",
+    "ಕ್ರಯದ": "Sale",
+    "ಮೌಲ್ಯ": "Value",
+    "ಶುಲ್ಕ": "Fee",
+    "ವಯಸ್ಸು ಸುಮಾರು": "aged about",
+    "ವಯಸ್ಸು": "Age",
+    "ವರ್ಷ": "years",
+    "ಭಾರತೀಯ ಪ್ರಜೆ": "Indian Citizen",
+    "ಮನೆ ಸಂಖ್ಯೆ": "House No.",
+    "ಫ್ಲ್ಯಾಟ್ ಸಂಖ್ಯೆ": "Flat No.",
+    "ಅಡ್ಡರಸ್ತೆ": "Cross Road",
+    "ಮುಖ್ಯರಸ್ತೆ": "Main Road",
+    "ಬಡಾವಣೆ": "Layout",
+    "ಉಪನಗರ": "Suburb",
+    "ಉಪವಿಭಾಗ": "Sub-Division",
+    "ಆಧಾರ್ ಸಂಖ್ಯೆ": "Aadhaar No.",
+    "ಪ್ಯಾನ್": "PAN",
+    "ಕೋಂ": "W/o",
+    "ದಿವಂಗತ": "Late",
+    "ನಾರಾಯಣಮೂರ್ತಿ": "Narayana Murthy",
+    "ನಾರಾಯಣ ಮೂರ್ತಿ": "Narayana Murthy",
+    "ಮೂರ್ತಿ": "Murthy",
+    "ಸೀತಾರಾಮಯ್ಯ": "Seetharamaiah",
+    "ರೇವತಿ": "Revathi",
+    "ವೆಂಕಟೇಶ್": "Venkatesh",
+    "ರಾಮಚಂದ್ರಪ್ಪ": "Ramachandrappa",
+    "ಜಗದೀಶ್": "Jagadish",
+    "ಸುಮತಿ ದೇವಿ": "Sumathi Devi",
+    "ಮಂಜುನಾಥ್": "Manjunath",
+    "ಲಕ್ಷ್ಮೀ": "Lakshmi",
+    "ಲಕ್ಷ್ಮಿ": "Lakshmi",
+    "ಸತೀಶ್": "Satish",
+    "ದೇಶಪಾಂಡೆ": "Deshpande",
+    "ಕುಲಕರ್ಣಿ": "Kulkarni",
+    "ಪ್ರಕಾಶ್": "Prakash",
+    "ವೀಣಾ": "Veena",
+    "ಮಲ್ಲಸಂದ್ರ ಅಗ್ರಹಾರ": "Mallasandra Agrahara",
+    "ಮಲ್ಲಸಂದ್ರ": "Mallasandra",
+    "ಅಗ್ರಹಾರ": "Agrahara",
+    "ಕೆಂಗೇರಿ": "Kengeri",
+    "ಹೋಬಳಿ": "Hobli",
+    "ಬೆಂಗಳೂರು ನಗರ": "Bengaluru Urban",
+    "ಬೆಂಗಳೂರು ದಕ್ಷಿಣ": "Bengaluru South",
+    "ಬೆಂಗಳೂರು ಉತ್ತರ": "Bengaluru North",
+    "ಬೆಂಗಳೂರು ಪೂರ್ವ": "Bengaluru East",
+    "ಅಡಿ": "feet",
+    "ಅಗಲದ": "wide",
+    "ರಸ್ತೆ": "Road",
+    "ಜಮೀನು": "Land",
+    "ನಿವೇಶನ": "Site",
+    "ಅವರ": "of",
+    "ಆಗಸ್ಟ್": "August",
+    "ಸೆಪ್ಟೆಂಬರ್": "September",
+    "ನವೆಂಬರ್": "November",
+    "ಅಕ್ಟೋಬರ್": "October",
+    "ಡಿಸೆಂಬರ್": "December",
+    "ಜನವರಿ": "January",
+    "ಫೆಬ್ರವರಿ": "February",
+    "ಮಾರ್ಚ್": "March",
+    "ಏಪ್ರಿಲ್": "April",
+    "ಮೇ": "May",
+    "ಜೂನ್": "June",
+    "ಜುಲೈ": "July",
+    "ಕ್ರ.ಸಂ.": "Sl. No.",
+    "ಸಹಿ": "Signature",
     "ಆಸ್ತಿ ತೆರಿಗೆ": "property tax receipt",
     "ಬಾಡಿಗೆ ಕರಾರು": "rental agreement",
     "ಮರಣ ಶಾಸನ": "will deed",
     "ಮುಖತ್ಯಾರನಾಮೆ": "power of attorney",
     "ಅನುಸೂಚಿ ಆಸ್ತಿ": "schedule property",
+    "ದಿನಾಂಕದಂದು": "dated",
+    "ದಿನಾಂಕ": "date",
+    "ನಡುವೆ": "between",
+    "ಮತ್ತು": "and",
+    "ಅಥವಾ": "or",
+    "ಗಾಗಿ": "for",
+    "ನಲ್ಲಿ": "in",
+    "ರಿಂದ": "from",
+    "ಗೆ": "to",
+    "ಸಂಖ್ಯೆ": "number",
+    "ಸಂ.": "No.",
+    "ನಂ.": "No.",
+    "ವಿಳಾಸ": "address",
+    "ಹೆಸರು": "name",
+    "ತಂದೆ": "father",
+    "ಗಂಡ": "husband",
+    "ವಾಸಿ": "resident of",
+    "ಕ್ಷೇತ್ರ": "area",
+    "ಮೌಲ್ಯ": "value",
+    "ಶುಲ್ಕ": "fee",
+    "ಮುದ್ರಾಂಕ": "stamp duty",
+    "ನೋಂದಣಿ": "registration",
+    "ಬೆಂಗಳೂರು": "Bengaluru",
+    "ಮೈಸೂರು": "Mysuru",
+    "ಕರ್ನಾಟಕ": "Karnataka",
+    "ಶ್ರೀ": "Sri",
+    "ಶ್ರೀಮತಿ": "Smt.",
     "ರೂಪಾಯಿ": "Rs.",
     "ರೂ.": "Rs.",
     # Hindi variants
@@ -961,8 +1114,54 @@ def _detect_char_script(ch: str) -> str | None:
     return None
 
 
+_INDIC_INITIAL_TO_LATIN: Dict[str, str] = {
+    # Kannada spoken English alphabet initials
+    "ಎ": "A", "ಬಿ": "B", "ಸಿ": "C", "ಡಿ": "D", "ಇ": "E", "ಎಫ್": "F",
+    "ಜಿ": "G", "ಎಚ್": "H", "ಐ": "I", "ಜೆ": "J", "ಕೆ": "K", "ಎಲ್": "L",
+    "ಎಂ": "M", "ಎನ್": "N", "ಓ": "O", "ಪಿ": "P", "ಕ್ಯೂ": "Q", "ಆರ್": "R",
+    "ಎಸ್": "S", "ಟಿ": "T", "ಯು": "U", "ವಿ": "V", "ಡಬ್ಲ್ಯೂ": "W", "ಎಕ್ಸ್": "X",
+    "ವೈ": "Y", "ಝಡ್": "Z",
+    # Devanagari / Hindi spoken English alphabet initials
+    "ए": "A", "बी": "B", "सी": "C", "डी": "D", "ई": "E", "एफ": "F",
+    "जी": "G", "एच": "H", "आई": "I", "जे": "J", "के": "K", "एल": "L",
+    "एम": "M", "एन": "N", "ओ": "O", "पी": "P", "क्यू": "Q", "आर": "R",
+    "एस": "S", "टी": "T", "यू": "U", "वी": "V", "डब्ल्यू": "W", "एक्स": "X",
+    "वाई": "Y", "जेड": "Z",
+    # Tamil spoken initials
+    "ஏ": "A", "பி": "B", "சி": "C", "டி": "D", "இ": "E", "எஃப்": "F",
+    "ஜி": "G", "எச்": "H", "ஐ": "I", "ஜே": "J", "கே": "K", "எல்": "L",
+    "எம்": "M", "என்": "N", "ஓ": "O", "ஆர்": "R", "எஸ்": "S", "வி": "V",
+    # Telugu spoken initials
+    "బి": "B", "సి": "C", "డి": "D", "జి": "G", "హెచ్": "H", "జె": "J",
+    "కె": "K", "ఎల్": "L", "ఎం": "M", "ఎన్": "N", "పి": "P", "ఆర్": "R",
+    "ఎస్": "S", "టి": "T", "వి": "V",
+    # Malayalam spoken initials
+    "എ": "A", "ബി": "B", "സി": "C", "ഡി": "D", "ജി": "G", "എച്ച്": "H",
+    "ജെ": "J", "കെ": "K", "എൽ": "L", "എം": "M", "എൻ": "N", "പി": "P",
+    "ആർ": "R", "എസ്": "S", "ടി": "T", "വി": "V",
+}
+
+
+def _map_indic_initials_to_english(text: str) -> str:
+    """Convert dotted Indic spoken initials like 'ಕೆ. ಎಸ್.' or 'के. आर.' into clean 'K. S.' / 'K. R.'."""
+    if not text:
+        return text
+    def _rep(m: re.Match[str]) -> str:
+        tok = m.group(1)
+        dot = m.group(2)
+        mapped = _INDIC_INITIAL_TO_LATIN.get(tok)
+        return f"{mapped}{dot}" if mapped else m.group(0)
+    return re.sub(
+        r"(?<![\u0900-\u0D7F])([\u0900-\u0D7F]{1,6})(\.)",
+        _rep,
+        text,
+    )
+
+
 def _indic_word_to_latin(word: str) -> str:
-    """Convert any Kannada/Hindi/Tamil/Telugu/Malayalam word to phonetic English."""
+    """Convert any Kannada/Hindi/Tamil/Telugu/Malayalam word to natural phonetic English."""
+    if word in _INDIC_INITIAL_TO_LATIN:
+        return _INDIC_INITIAL_TO_LATIN[word]
     out: List[str] = []
     n = len(word)
     i = 0
@@ -1149,7 +1348,12 @@ def _alpha_token(prefix: str, idx: int) -> str:
 
 @lru_cache(maxsize=1024)
 def _neural_translate_chunk(chunk: str, target_code: str, source_code: str = "auto") -> str | None:
-    """Fast external sentence translation via deep-translator with strict 4s timeout."""
+    """Fast external sentence translation via Google /m with gtx JSON fallback and strict 4s timeout."""
+    q_txt = chunk.strip()
+    if not q_txt:
+        return None
+    if target_code == "en":
+        q_txt = _map_indic_initials_to_english(q_txt)
     try:
         import requests
         from bs4 import BeautifulSoup
@@ -1157,17 +1361,36 @@ def _neural_translate_chunk(chunk: str, target_code: str, source_code: str = "au
 
         resp = requests.get(
             BASE_URLS.get("GOOGLE_TRANSLATE", "https://translate.google.com/m"),
-            params={"tl": target_code, "sl": source_code, "q": chunk.strip()},
+            params={"tl": target_code, "sl": source_code, "q": q_txt},
             timeout=4,
             headers={"User-Agent": "Mozilla/5.0"},
         )
-        if resp.status_code != 200:
-            return None
-        soup = BeautifulSoup(resp.text, "html.parser")
-        el = soup.find("div", {"class": "result-container"}) or soup.find("div", {"class": "t0"})
-        return el.get_text(strip=True) if el else None
+        if resp.status_code == 200:
+            soup = BeautifulSoup(resp.text, "html.parser")
+            el = soup.find("div", {"class": "result-container"}) or soup.find("div", {"class": "t0"})
+            txt_out = el.get_text(strip=True) if el else None
+            if txt_out:
+                return _map_indic_initials_to_english(txt_out) if target_code == "en" else txt_out
     except Exception:
-        return None
+        pass
+    try:
+        import requests
+
+        resp2 = requests.get(
+            "https://translate.googleapis.com/translate_a/single",
+            params={"client": "gtx", "sl": source_code, "tl": target_code, "dt": "t", "q": q_txt},
+            timeout=4,
+            headers={"User-Agent": "Mozilla/5.0"},
+        )
+        if resp2.status_code == 200:
+            data = resp2.json()
+            if isinstance(data, list) and data and isinstance(data[0], list):
+                joined = "".join(str(seg[0]) for seg in data[0] if isinstance(seg, list) and seg and seg[0])
+                if joined.strip():
+                    return _map_indic_initials_to_english(joined.strip()) if target_code == "en" else joined.strip()
+    except Exception:
+        pass
+    return None
 
 
 def _detect_segment_script_code(seg: str) -> str:
@@ -1235,9 +1458,11 @@ def _translate_offline_segment(
 ) -> str:
     """Translate any English or Indic segment completely offline without leaving foreign scripts."""
     working = segment
-    # Normalize foreign Indic numerals cleanly before dictionary lookups
+    # Normalize foreign Indic numerals and spoken initials cleanly before dictionary lookups
     if translate_numerals or code == "en" or any(_detect_char_script(ch) not in (None, code) for ch in working):
         working = normalize_digits(working)
+    if code == "en":
+        working = _map_indic_initials_to_english(working)
 
     # Map known Indic property/legal phrases on Indic token boundaries to English pivots
     for indic_src in sorted(_INDIC_TO_ENGLISH.keys(), key=len, reverse=True):
@@ -1308,6 +1533,11 @@ def translate_text(
     if not text:
         return "", []
 
+    from nlp.text_cleaner import repair_indic_pdf_spacing
+
+    if any(_detect_char_script(ch) for ch in text):
+        text = repair_indic_pdf_spacing(text)
+
     code = resolve_lang_code(target_language)
     protected = extract_protected_identifiers(text, protected_values) if protect_identifiers else []
 
@@ -1324,9 +1554,13 @@ def translate_text(
     neural_results: Dict[int, str | None] = {}
     if use_neural_translation:
         to_fetch = [
-            (i, seg_txt, src_sc)
+            (i, seg_txt, ("auto" if src_sc == code else src_sc))
             for i, (seg_txt, src_sc) in enumerate(segments)
-            if seg_txt.strip() and src_sc != code
+            if seg_txt.strip()
+            and (
+                src_sc != code
+                or any(_detect_char_script(ch) not in (None, code) for ch in seg_txt)
+            )
         ]
         if len(to_fetch) == 1:
             i0, t0, s0 = to_fetch[0]
@@ -1345,7 +1579,8 @@ def translate_text(
         if not seg_txt.strip():
             rebuilt.append(seg_txt)
             continue
-        if src_sc == code:
+        has_foreign_script = any(_detect_char_script(ch) not in (None, code) for ch in seg_txt)
+        if src_sc == code and not has_foreign_script:
             rebuilt.append(seg_txt)
             continue
         online_out = neural_results.get(i)
@@ -1353,7 +1588,9 @@ def translate_text(
             trailing_ws = seg_txt[len(seg_txt.rstrip()):]
             leading_ws = seg_txt[: len(seg_txt) - len(seg_txt.lstrip())]
             res_seg = f"{leading_ws}{online_out}{trailing_ws}"
-            if code != "en" and (not protect_identifiers or transliterate_remaining_latin or translate_numerals):
+            if code == "en":
+                res_seg = normalize_digits(res_seg)
+            elif not protect_identifiers or transliterate_remaining_latin or translate_numerals:
                 res_seg = localize_dates_and_amounts(res_seg, target_language)
             if not protect_identifiers or transliterate_remaining_latin:
                 res_seg = transliterate_indic_segment(res_seg, code)
@@ -1376,7 +1613,9 @@ def translate_text(
         working = re.sub(re.escape(token), orig_val, working, flags=re.IGNORECASE)
 
     if translate_numerals:
-        if protect_identifiers and placeholders:
+        if code == "en":
+            working = normalize_digits(working)
+        elif protect_identifiers and placeholders:
             temp_map: Dict[str, str] = {}
             for idx, val in enumerate(sorted(protected, key=len, reverse=True)):
                 tk = _alpha_token("KEEP", idx)
@@ -1392,7 +1631,8 @@ def translate_text(
     if not protect_identifiers or transliterate_remaining_latin:
         # Final script-purity repair pass to ensure near-complete target script coverage
         if code == "en":
-            working = transliterate_indic_segment(working, "en")
+            working = normalize_digits(transliterate_indic_segment(working, "en"))
+            working = re.sub(r"[ \t]{2,}", " ", working)
         else:
             working = transliterate_indic_segment(working, code)
 

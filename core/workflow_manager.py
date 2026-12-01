@@ -237,7 +237,7 @@ def reanalyze_document_from_text(
         survey_numbers=doc.survey_numbers,
         low_conf_threshold=low_conf_threshold,
     )
-    consistency_findings = check_internal_consistency(doc.entities)
+    consistency_findings = check_internal_consistency(doc.entities, pages=doc.pages)
     missing_fields, missing_findings = validate_mandatory_fields(
         doc.selected_category, doc.entities, doc.survey_numbers
     )

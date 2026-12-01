@@ -32,7 +32,6 @@ import type {
   AuthUser,
   Conversation,
   ConversationMessage,
-  GovernmentPortalRecord,
   InvestigationJob,
   InvestigationRecord,
   ModelRegistryItem,
@@ -47,7 +46,6 @@ import {
   editAndRegenerateMessage,
   getAuthSession,
   getConversationMessages,
-  getGeospatialIntegrations,
   getInvestigation,
   getJobStatus,
   getModelRegistry,
@@ -59,7 +57,6 @@ import {
   updateConversation,
 } from "@/lib/api";
 import DossierViewer from "@/components/DossierViewer";
-import PropertyGeoMap from "@/components/PropertyGeoMap";
 
 const ALL_MODES: AnswerMode[] = [
   "Combined Intelligence Mode",
@@ -96,11 +93,8 @@ export default function WorkspacePage() {
   const [activeJob, setActiveJob] = useState<InvestigationJob | null>(null);
 
   const [models, setModels] = useState<ModelRegistryItem[]>([]);
-  const [portals, setPortals] = useState<GovernmentPortalRecord[]>([]);
 
   const [input, setInput] = useState("");
-  const [overrideLat, setOverrideLat] = useState("");
-  const [overrideLon, setOverrideLon] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [streamingDelta, setStreamingDelta] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -146,7 +140,6 @@ export default function WorkspacePage() {
       }
       await selectConversation(cur.id, invs);
       getModelRegistry().then(setModels).catch(() => {});
-      getGeospatialIntegrations().then(setPortals).catch(() => {});
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Session error";
       if (msg.includes("401")) {
@@ -208,14 +201,10 @@ export default function WorkspacePage() {
     setUploading(true);
     setStatusError("");
     try {
-      const latNum = overrideLat.trim() ? Number(overrideLat.trim()) : undefined;
-      const lonNum = overrideLon.trim() ? Number(overrideLon.trim()) : undefined;
       const job = await submitInvestigationJob(
         arr,
         activeConv.language,
-        activeConv.id,
-        Number.isFinite(latNum) ? latNum : undefined,
-        Number.isFinite(lonNum) ? lonNum : undefined
+        activeConv.id
       );
       setActiveJob(job);
 
@@ -457,27 +446,6 @@ export default function WorkspacePage() {
                 Tax Receipts, or Layout Plans (PDF, DOCX, JPG, PNG, TIFF). Malware checks run automatically.
               </p>
 
-              <div className="mt-5 mx-auto max-w-md grid grid-cols-2 gap-3 text-left">
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-600">Optional Latitude Override</label>
-                  <input
-                    value={overrideLat}
-                    onChange={(e) => setOverrideLat(e.target.value)}
-                    placeholder="e.g. 12.9712"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-600">Optional Longitude Override</label>
-                  <input
-                    value={overrideLon}
-                    onChange={(e) => setOverrideLon(e.target.value)}
-                    placeholder="e.g. 77.6495"
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
-                  />
-                </div>
-              </div>
-
               <input
                 ref={fileInputRef}
                 type="file"
@@ -527,7 +495,7 @@ export default function WorkspacePage() {
                 Benchmark Synthetic Cases
               </h2>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Evaluate the full NLP, Temporal Contradiction, Geospatial Screening, and Suitability Engine on permanently structured synthetic test cases.
+                Evaluate the full NLP, Temporal Contradiction, Error Audit, and Title Clearance Engine on permanently structured synthetic test cases.
               </p>
 
               <div className="space-y-3">
@@ -548,7 +516,7 @@ export default function WorkspacePage() {
                 <div className="rounded-xl border border-red-200 bg-red-50/50 p-4 space-y-2">
                   <div className="text-xs font-bold text-red-900">CASE B · LAKEVIEW ENCLAVE (High-Risk Defective Bundle)</div>
                   <p className="text-[11px] text-red-800">
-                    Planted defects: missing Mother Deed, impossible date sequence, 3 seller discrepancies, unreleased mortgage, B-Khata, conflicting surveys, boundary discrepancy &amp; drain proximity.
+                    Planted defects: missing Mother Deed, impossible date sequence, 3 seller discrepancies, unreleased mortgage, B-Khata, conflicting surveys, boundary discrepancy &amp; litigation notice.
                   </p>
                   <button
                     onClick={() => handleRunCase("lakeview_enclave")}
@@ -772,13 +740,13 @@ export default function WorkspacePage() {
                   <div className="text-center py-8 space-y-3">
                     <h2 className="text-xl font-bold text-slate-900 serif-heading">LEGIT AI Central Property Assistant</h2>
                     <p className="text-xs text-slate-600 max-w-lg mx-auto">
-                      Ask about purchase suitability, seller mismatches, unreleased mortgages, survey number conflicts, lake/drain proximity, missing documents, or general Indian property law.
+                      Ask about title clearance, seller mismatches, unreleased mortgages, survey number conflicts, detected errors, missing documents, or Indian property law.
                     </p>
                     <div className="flex flex-wrap justify-center gap-2">
                       {[
-                        "Is this property safe to purchase?",
-                        "Why has the purchase suitability score decreased?",
-                        "How far is the nearest lake from this property?",
+                        "Is this property clear of legal blockers?",
+                        "What statutory stamp duty and 1% TDS apply to this deal?",
+                        "What document errors or contradictions were detected?",
                         "Does the uploaded document show any government land restriction?",
                       ].map((sampleQ) => (
                         <button
@@ -861,11 +829,6 @@ export default function WorkspacePage() {
                       </details>
                     )}
 
-                    {activeInv?.dossier?.geospatial && m.role === "assistant" && idx === messages.length - 1 && (
-                      <div className="mt-3">
-                        <PropertyGeoMap geospatial={activeInv.dossier.geospatial} title={activeInv.title} />
-                      </div>
-                    )}
                   </div>
                 ))}
 
@@ -967,38 +930,6 @@ export default function WorkspacePage() {
                           </span>
                         </td>
                         <td className="px-3.5 py-2.5 font-semibold text-black">{m.notes}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div className="rounded-2xl border-2 border-slate-300 bg-white p-6 space-y-3">
-              <div className="text-xs font-bold uppercase tracking-widest text-amber-900">
-                Official Government Portal Integration Availability (Honest Disclosure)
-              </div>
-              <div className="sheet-scroll-box">
-                <table className="min-w-full text-left text-sm">
-                  <thead>
-                    <tr>
-                      <th className="px-3.5 py-2.5">Portal</th>
-                      <th className="px-3.5 py-2.5">Access Mode</th>
-                      <th className="px-3.5 py-2.5">Status</th>
-                      <th className="px-3.5 py-2.5">Official URL</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {portals.map((p) => (
-                      <tr key={p.portal_id}>
-                        <td className="px-3.5 py-2.5 font-bold text-black">{p.portal_name}</td>
-                        <td className="px-3.5 py-2.5 font-semibold text-black">{p.access_mode}</td>
-                        <td className="px-3.5 py-2.5 font-bold text-amber-900">{p.verification_status}</td>
-                        <td className="px-3.5 py-2.5">
-                          <a href={p.official_source_url} target="_blank" rel="noreferrer" className="font-bold text-amber-900 underline">
-                            {p.official_source_url}
-                          </a>
-                        </td>
                       </tr>
                     ))}
                   </tbody>

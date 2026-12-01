@@ -68,69 +68,18 @@ export interface SuitabilityResult {
   conditions_before_registration: string[];
 }
 
-export interface GeoFinding {
-  feature_name: string;
-  feature_kind: string;
-  lat?: number;
-  lon?: number;
-  distance_meters: number | null;
-  screening_band_m?: number;
-  within_screening_band?: boolean;
-  source_dataset: string;
-  dataset_update_date: string;
-  verification_status: string;
-  risk_relevance: string;
-  applicable_regulation_if_verified: string;
-  required_next_action: string;
-}
-
-export interface GovernmentPortalRecord {
-  portal_id: string;
-  portal_name: string;
-  jurisdiction: string;
-  records_covered: string;
-  official_source_url: string;
-  access_mode: string;
-  api_available: boolean;
-  verification_status: string;
-  dataset_date: string;
-  accessed_at_utc: string;
-  provenance: string;
-  honest_disclosure: string;
-}
-
-export interface GeospatialResult {
-  provider: string;
-  dataset_name: string;
-  dataset_update_date: string;
-  gis_available: boolean;
-  evaluated_at_utc: string;
-  screening_bands_meters: Record<string, number>;
-  screening_disclaimer: string;
-  coordinates: {
-    found: boolean;
-    lat: number | null;
-    lon: number | null;
-    validation_status: string;
-    warning?: string;
-    source_document: string;
-    page_number: number;
-    raw_match?: string;
-    boundary_disclaimer?: string;
-  };
-  geospatial_findings: GeoFinding[];
-  document_environmental_signals: {
-    signal_category: string;
-    title: string;
-    matched_term: string;
-    snippet: string;
-    source_document: string;
-    page_number: number;
-    verification_status: string;
-    required_next_action: string;
-  }[];
-  government_integrations: GovernmentPortalRecord[];
-  coordinate_vs_survey_note: string;
+export interface ErrorFindingItem {
+  "Finding ID": string;
+  Document: string;
+  Page: number | string;
+  Field: string;
+  Severity?: string;
+  Extracted: string;
+  Reference?: string;
+  Classification: string;
+  Confidence?: number;
+  Resolution?: string;
+  Explanation: string;
 }
 
 export interface RiskItem {
@@ -163,12 +112,6 @@ export interface VisualPayload {
     weights: Record<string, number>;
     deductions: SuitabilityDeduction[];
     critical_overrides: SuitabilityOverride[];
-  };
-  geospatial_map?: {
-    coordinates: GeospatialResult["coordinates"];
-    findings: GeoFinding[];
-    dataset_name: string;
-    dataset_update_date: string;
   };
   chronology_timeline?: ChronologyEvent[];
   financial_breakdown?: {
@@ -270,14 +213,54 @@ export interface InvestigationRecord {
     dossier_outcome: string;
     property_classification: string;
     state_regime: string;
+    statutory_costs?: {
+      consideration_inr?: number;
+      state?: string;
+      stamp_duty_inr?: number;
+      registration_fee_inr?: number;
+      tds_194ia_inr?: number;
+      tds_applicable?: boolean;
+      estimated_total_govt_outflow_inr?: number;
+      statutory_basis?: string;
+      notes?: string[];
+    };
+    timeline_forensics?: {
+      span_summary?: string;
+      chain_svg?: string;
+      timestamps?: Record<string, unknown>[];
+      milestones?: {
+        step: number;
+        date: string;
+        event_type: string;
+        parties: string;
+        document: string;
+        page: number;
+        gap_label: string;
+        summary: string;
+        sha256_prefix?: string;
+      }[];
+    };
+    executive_summary?: {
+      property_identity?: string;
+      current_buyer?: string;
+      current_seller?: string;
+      owners_buyers?: string;
+      sellers_previous?: string;
+      property_extent?: string;
+      full_location?: string;
+      khata_pid?: string;
+      consideration_amount?: string;
+      encumbrance_status?: string;
+    };
+    property_identity_profile?: { Field: string; Value: string; Status?: string; Source?: string }[];
     sections?: DossierSection[];
     sections_10?: DossierSection[];
     suitability?: SuitabilityResult;
-    geospatial?: GeospatialResult;
     temporal_analysis?: {
       anomalies: { anomaly_type: string; severity: string; summary: string; source_documents: string[] }[];
       anomaly_counts_by_type: Record<string, number>;
     };
+    all_findings?: ErrorFindingItem[];
     forensic_docs?: Record<string, unknown>[];
     advocate_checklist?: string[];
     twelve_risk_items: RiskItem[];

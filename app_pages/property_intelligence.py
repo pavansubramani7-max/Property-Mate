@@ -16,7 +16,6 @@ from components.graph_3d import (
     build_evidence_networkx_graph,
     build_plotly_evidence_figure,
 )
-from components.property_3d import build_3d_property_spatial_figure
 from core.knowledge_graph import build_property_knowledge_graph
 from reporting.intelligence_report_engine import build_21_section_intelligence_report
 from utils.ui_helpers import translate_for_ui
@@ -26,10 +25,10 @@ from validation.risk_engine import compute_property_evidence_risk_index
 session_res = st.session_state.get("pm_verification_session")
 preferred_lang = st.session_state.get("pm_preferred_language", "English")
 st.title(translate_for_ui("Property Intelligence", preferred_lang), icon=":material/hub:")
-st.caption("3D Risk Intelligence · NetworkX + Plotly Evidence Graph · Spatial Property Layers · Sec. 58 & 12 Domain Engines")
+st.caption("3D Risk Intelligence · NetworkX + Plotly Evidence Graph · Sec. 58 & 12 Domain Engines")
 
 if not session_res or not session_res.documents:
-    st.info("Upload and analyse at least one document to generate the 3D Risk Intelligence workspace, Evidence Graph, and Spatial Model.")
+    st.info("Upload and analyse at least one document to generate the 3D Risk Intelligence workspace and Evidence Graph.")
     if st.button("Go to Upload Documents", type="primary", icon=":material/upload_file:"):
         st.switch_page("app_pages/home.py")
     st.stop()
@@ -40,7 +39,7 @@ kg = session_res.knowledge_graph or build_property_knowledge_graph(
 risk_index = session_res.risk_index or compute_property_evidence_risk_index(session_res)
 
 metric_grid = st.grid(4, min_column_width=280, gap="small")
-metric_grid.metric("Evidence Risk Index", f"{risk_index.overall_score:.0f}/100", delta=risk_index.risk_band, delta_color="inverse", border=True, height="stretch")
+metric_grid.metric("Evidence Risk Profile", risk_index.risk_band, delta=f"{len(risk_index.factors)} signals", delta_color="inverse", border=True, height="stretch")
 metric_grid.metric("Graph entities", str(len(kg.nodes)), border=True, height="stretch")
 metric_grid.metric("Evidence links", str(len(kg.edges)), border=True, height="stretch")
 metric_grid.metric("Missing & buyer questions", f"{len(kg.missing_recommended_docs)} / {len(kg.buyer_questions)}", border=True, height="stretch")
@@ -49,7 +48,6 @@ tabs = st.tabs(
     [
         "Evidence Graph",
         "Risk Analytics",
-        "Spatial Model",
         "Domain Engines",
         "Knowledge Graph",
         "Missing Docs",
@@ -189,53 +187,6 @@ with tabs[1]:
             st.dataframe(r_df, hide_index=True, alt="Explainable Property Evidence Risk Index breakdown")
 
 with tabs[2]:
-    st.info(
-        "Conceptual 3D parcel & directional boundary visualization built strictly from extracted survey identifiers, "
-        "extents, and four-side schedule clauses. Not a cadastral GIS survey measurement.",
-        title="Spatial Model Traceability",
-        icon=":material/map:",
-    )
-    spatial_controls = st.grid(2, min_column_width=280, gap="small")
-    selected_layers = spatial_controls.pills(
-        "Active 3D Property Layers",
-        ["Land Parcel", "Plot Boundaries", "Building Envelope", "Survey Markers"],
-        selection_mode="multi",
-        default=["Land Parcel", "Plot Boundaries", "Building Envelope", "Survey Markers"],
-        key="pi_spatial_layers",
-    )
-    cam_preset = spatial_controls.selectbox(
-        "Camera perspective",
-        ["Top-Down Plan", "Isometric 3D", "Street Front"],
-        key="pi_spatial_cam",
-    )
-
-    st.plotly_chart(
-        build_3d_property_spatial_figure(
-            session_res,
-            layers=selected_layers or ["Land Parcel"],
-            camera_preset=cam_preset,
-        ),
-        width="stretch",
-        alt="Conceptual parcel footprint, directional property boundaries, building envelope, and survey markers",
-    )
-
-    b_rows = [
-        {"Document": d.filename, "Direction / Location": e.entity_type, "Stated Value": e.corrected_value or e.original_value, "Page": e.page_number}
-        for d in session_res.documents
-        for e in d.entities
-        if e.entity_type in {"Village", "Taluk", "District", "Property extent"} or e.entity_type.startswith("Boundary (")
-    ]
-    if b_rows:
-        st.dataframe(pd.DataFrame(b_rows), hide_index=True, alt="Documented survey locations and four-side boundaries")
-
-    with st.expander("Authorised Coordinate Pin Plotter (optional — user-supplied GPS only)"):
-        c_lat, c_lon = st.columns(2)
-        lat_in = c_lat.number_input("Authorised Latitude (e.g. 13.1007)", value=0.0, format="%.6f", key="spatial_lat")
-        lon_in = c_lon.number_input("Authorised Longitude (e.g. 77.5963)", value=0.0, format="%.6f", key="spatial_lon")
-        if lat_in != 0.0 and lon_in != 0.0:
-            st.map(pd.DataFrame([{"lat": lat_in, "lon": lon_in}]))
-
-with tabs[3]:
     for d in session_res.documents:
         st.subheader(f"{d.filename} ({d.selected_category})")
         ma = d.mortgage_analysis
@@ -270,7 +221,7 @@ with tabs[3]:
                 alt=f"Domain engines activated for {d.filename}",
             )
 
-with tabs[4]:
+with tabs[3]:
     st.caption(
         translate_for_ui(
             "Every relationship is backed by an uploaded document and page reference. No speculative links are inferred.",
@@ -313,14 +264,14 @@ with tabs[4]:
         )
         st.dataframe(node_df, hide_index=True, alt="Property Knowledge Graph nodes")
 
-with tabs[5]:
+with tabs[4]:
     if kg.missing_recommended_docs:
         for item in kg.missing_recommended_docs:
             st.warning(translate_for_ui(item, preferred_lang), icon=":material/warning:")
     else:
         st.success(translate_for_ui("All baseline supporting property documents appear represented in this session.", preferred_lang), icon=":material/check_circle:")
 
-with tabs[6]:
+with tabs[5]:
     if kg.buyer_questions:
         for q in kg.buyer_questions:
             st.info(translate_for_ui(q, preferred_lang), icon=":material/gavel:")

@@ -413,13 +413,34 @@ def build_21_section_intelligence_report(
             "Document": d.filename,
             "Page": f.page_number,
             "Field": f.field_name,
+            "Severity": f.severity.value if hasattr(f.severity, "value") else str(f.severity),
             "Extracted": f.extracted_text,
+            "Reference": f.reference_text or "-",
             "Classification": f.discrepancy_classification or f.finding_type,
+            "Confidence": round(float(f.calibrated_confidence or 0.0), 2),
+            "Resolution": f.resolution or "pending",
             "Explanation": f.explanation,
         }
         for d in docs
         for f in d.findings
     ]
+    for cf in cross_findings:
+        if cf.status.value in {"potential_error", "review"}:
+            all_findings.append(
+                {
+                    "Finding ID": f"CROSS-{cf.identifier_type.upper().replace(' ', '_')[:12]}",
+                    "Document": ", ".join(cf.values_by_document.keys()) or "Cross-Document",
+                    "Page": "-",
+                    "Field": f"Cross-Document · {cf.identifier_type}",
+                    "Severity": cf.status.value,
+                    "Extracted": "; ".join(f"{k}: {v}" for k, v in list(cf.values_by_document.items())[:4]),
+                    "Reference": "-",
+                    "Classification": "Discrepancy detected" if cf.status.value == "potential_error" else "Requires human review",
+                    "Confidence": round(float(cf.confidence or 0.85), 2),
+                    "Resolution": "pending",
+                    "Explanation": cf.summary,
+                }
+            )
 
     return {
         "generated_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
@@ -429,8 +450,13 @@ def build_21_section_intelligence_report(
         "quality_control": qc,
         "executive_summary": {
             "property_identity": exec_sum["survey_numbers"],
+            "current_buyer": exec_sum["current_buyer"],
+            "current_seller": exec_sum["current_seller"],
             "owners_buyers": exec_sum["owners_buyers"],
             "sellers_previous": exec_sum["sellers_previous_owners"],
+            "property_extent": exec_sum["property_extent"],
+            "full_location": exec_sum["full_location"],
+            "khata_pid": exec_sum["khata_pid"],
             "documents_analysed": len(docs),
             "documents_processed_ok": sum(1 for d in docs if sum(len((p.raw_text or "").strip()) for p in d.pages) > 0),
             "historical_events_count": len(events),
@@ -446,7 +472,7 @@ def build_21_section_intelligence_report(
                 f"Analysed {len(docs)} uploaded record(s) across {sum(d.page_count for d in docs)} page(s), identifying "
                 f"{len(events)} chronological event(s) and survey identifier(s) [{exec_sum['survey_numbers']}]. "
                 f"Document completeness stands at {max(0, completeness_pct)}% against the standard residential due-diligence bundle. "
-                f"Evidence Risk Index is {risk_idx.overall_score:.0f}/100 ({risk_idx.risk_band}). This report summarizes extracted documentary records and is NOT a legal certification of title."
+                f"Evidence risk assessment: {risk_idx.risk_band}. This report summarizes extracted documentary records and is NOT a legal certification of title."
             ),
         },
         "property_identity_profile": property_identity_profile,
@@ -482,8 +508,8 @@ def export_events_csv(events: List[Dict[str, Any]]) -> bytes:
 
 
 def export_report_json(report: Dict[str, Any]) -> bytes:
-    """Export canonical 10-Section Property Intelligence Report JSON."""
-    if ("sections_10" in report or "sections" in report) and not report.get("documents"):
+    """Export canonical 15-Section Property Intelligence Report JSON."""
+    if ("sections_15" in report or "sections_10" in report or "sections" in report) and not report.get("documents"):
         return json.dumps(report, indent=2, ensure_ascii=False, default=str).encode("utf-8")
 
     payload = {
@@ -493,10 +519,11 @@ def export_report_json(report: Dict[str, Any]) -> bytes:
         "dossier_outcome": report.get("dossier_outcome", ""),
         "property_classification": report.get("property_classification", ""),
         "state_regime": report.get("state_regime", ""),
+        "sections_15": report.get("sections_15") or report.get("sections") or report.get("sections_10", []),
         "sections_10": report.get("sections_10") or report.get("sections", []),
         "suitability": report.get("suitability", {}),
-        "geospatial": report.get("geospatial", {}),
         "temporal_analysis": report.get("temporal_analysis", {}),
+        "all_findings": report.get("all_findings", []),
         "quality_control": report.get("quality_control", {}),
         "executive_summary": report.get("executive_summary", {}),
         "property_identity_profile": report.get("property_identity_profile", []),
@@ -526,14 +553,13 @@ def export_report_html(report: Dict[str, Any]) -> bytes:
     """Render a clean White & Alabaster standalone readable HTML Canonical 10-Section Report."""
     esc = lambda v: html.escape(str(v or NOT_AVAILABLE))
 
-    canonical_secs = report.get("sections_10") or report.get("sections")
+    canonical_secs = report.get("sections_15") or report.get("sections") or report.get("sections_10")
     if canonical_secs:
         inv_id = esc(report.get("investigation_id") or report.get("report_id", "REPORT"))
         outcome = esc(report.get("dossier_outcome", ""))
         suit = report.get("suitability") or {}
         rec = esc(suit.get("recommendation", "PROCEED WITH CAUTION"))
-        score = esc(suit.get("suitability_score", "N/A"))
-        cov = esc(suit.get("evidence_coverage_pct", "N/A"))
+        docs_cnt = len(report.get("forensic_docs") or report.get("documents") or [])
         sec_blocks = []
         for s in canonical_secs:
             kps = "".join(f"<li>{esc(kp)}</li>" for kp in s.get("key_points", []) if kp)
@@ -550,24 +576,25 @@ def export_report_html(report: Dict[str, Any]) -> bytes:
                 f"{warns}{f'<ul>{kps}</ul>' if kps else ''}{tbl_html}</section>"
             )
         return f"""<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Property-Mate 10-Section Intelligence Report — {inv_id}</title>
+<html><head><meta charset="utf-8"><title>Property-Mate 15-Section Intelligence Report — {inv_id}</title>
 <style>
-  body {{ font-family: 'Times New Roman', Times, serif; background:#FFFFFF; color:#000000; max-width:1180px; margin:24px auto; padding:0 20px; line-height:1.6; font-size:15px; }}
-  h1, h2 {{ font-family: 'Times New Roman', Times, serif; color:#000000; font-weight:700; border-bottom:2px solid #9E7316; padding-bottom:6px; }}
-  p, li, strong {{ color:#000000; }}
-  .hero {{ background:#F8FAFC; border:1.5px solid #94A3B8; border-left:5px solid #9E7316; border-radius:10px; padding:18px 22px; margin-bottom:18px; }}
-  section {{ background:#FFFFFF; border:1.5px solid #CBD5E1; border-radius:10px; padding:18px 22px; margin:16px 0; }}
-  .tbl-wrap {{ width:100%; overflow:auto; max-height:460px; border:1.5px solid #94A3B8; border-radius:8px; margin-top:10px; }}
-  table {{ width:100%; border-collapse:collapse; font-size:14px; font-family:'Times New Roman', Times, serif; color:#000000; }}
-  th, td {{ border:1px solid #94A3B8; padding:8px 11px; text-align:left; vertical-align:top; color:#000000; min-width:120px; }}
-  th {{ background:#E2E8F0; color:#000000; font-weight:700; position:sticky; top:0; }}
-  tbody tr:nth-child(even) {{ background:#F8FAFC; }}
+  body {{ font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; background:#F6FAF9; color:#16302E; max-width:1180px; margin:24px auto; padding:0 20px; line-height:1.65; font-size:16px; }}
+  h1, h2 {{ font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; color:#0F5B57; font-weight:600; border-bottom:2px solid #0F766E; padding-bottom:6px; }}
+  p, li {{ color:#16302E; font-weight:400; }}
+  strong {{ color:#16302E; font-weight:600; }}
+  .hero {{ background:#FFFFFF; border:1px solid #C9E0DC; border-left:5px solid #0F5B57; border-radius:12px; padding:18px 22px; margin-bottom:18px; }}
+  section {{ background:#FFFFFF; border:1px solid #C9E0DC; border-radius:12px; padding:18px 22px; margin:16px 0; }}
+  .tbl-wrap {{ width:100%; overflow:auto; max-height:460px; border:1px solid #C9E0DC; border-radius:8px; margin-top:10px; }}
+  table {{ width:100%; border-collapse:collapse; font-size:15px; font-family:'Inter', 'Segoe UI', system-ui, sans-serif; color:#16302E; }}
+  th, td {{ border:1px solid #E6F0EE; padding:9px 12px; text-align:left; vertical-align:top; color:#16302E; min-width:120px; }}
+  th {{ background:#E2F1EF; color:#0F5B57; font-weight:600; position:sticky; top:0; }}
+  tbody tr:nth-child(even) {{ background:#F6FAF9; }}
 </style></head><body>
 <div class="hero">
-  <h1>PROPERTY-MATE ENTERPRISE · 10-SECTION INTELLIGENCE REPORT ({inv_id})</h1>
-  <p><strong>Suitability Score:</strong> {score}/100 · <strong>Recommendation:</strong> {rec} · <strong>Evidence Coverage:</strong> {cov}%</p>
+  <h1>PROPERTY-MATE ENTERPRISE · 15-SECTION INTELLIGENCE REPORT ({inv_id})</h1>
+  <p><strong>Title Verification Status:</strong> {rec} · <strong>Documents Analysed:</strong> {docs_cnt}</p>
   <p><strong>Outcome:</strong> {outcome}</p>
-  <p style="font-size:13px;color:#0F172A;font-weight:600;">Disclaimer: Documentary, analytical &amp; geospatial screening report only — NOT a government title certificate or substitute for a qualified property advocate.</p>
+  <p style="font-size:13px;color:#0F172A;font-weight:600;">Disclaimer: Documentary &amp; analytical screening report only — NOT a government title certificate or substitute for a qualified property advocate.</p>
 </div>
 {''.join(sec_blocks).replace('<table>', '<div class="tbl-wrap"><table>').replace('</table>', '</table></div>')}</body></html>""".encode("utf-8")
 
@@ -593,7 +620,7 @@ def export_report_html(report: Dict[str, Any]) -> bytes:
         )),
         ("02. Property Identity Profile", _tbl(["Field", "Value", "Provenance", "Source"], [[r["Field"], r["Value"], r["Status"], r["Source"]] for r in report["property_identity_profile"]])),
         ("03. Document Inventory & Completeness", _tbl(["Doc ID", "Filename", "Category", "Language", "Pages", "SHA-256"], [[d.doc_id, d.filename, d.selected_category, d.primary_language, str(d.page_count), (d.integrity.sha256_hex[:16] + "...") if d.integrity else "-"] for d in report["documents"]])),
-        ("04. Document-by-Document Analysis", _tbl(["Filename", "Detected Category", "Confidence", "Entities", "Surveys", "Flags"], [[d.filename, d.detected_category, f"{d.category_confidence:.0%}", str(len(d.entities)), ", ".join(s.normalized_number for s in d.survey_numbers) or "-", str(len(d.findings))] for d in report["documents"]])),
+        ("04. Document-by-Document Analysis", _tbl(["Filename", "Detected Category", "Entities", "Surveys", "Flags"], [[d.filename, d.detected_category, str(len(d.entities)), ", ".join(s.normalized_number for s in d.survey_numbers) or "-", str(len(d.findings))] for d in report["documents"]])),
         ("05. Historical Ownership Reconstruction", f"<p><b>Sellers / Prior Owners:</b> {esc(ex['sellers_previous'])}<br/><b>Purchasers / Current Owners:</b> {esc(ex['owners_buyers'])}</p>"),
         ("06. Complete Chronological Event Timeline", _tbl(["ID", "Date", "Role", "Category", "Parties", "Source", "Status"], [[e["event_id"], e["event_date"], e["event_date_type"], e["event_category"], e["involved_parties"], f"{e['source_document']} p.{e['source_page']}", e["verification_status"]] for e in report["events"]])),
         ("07. Mortgage and Encumbrance Intelligence", _tbl(["Document", "Types", "Borrower", "Lender", "Release Evidence", "Note"], [[m["Document"], m["Mortgage Types"], m["Borrower (Mortgagor)"], m["Lender (Mortgagee)"], m["Release / Closure Evidence"], m["Status Note"]] for m in report["mortgage_rows"]])),
@@ -720,25 +747,35 @@ def export_evidence_register_xlsx(report: Dict[str, Any]) -> bytes:
         )
         return xml_str.encode("utf-8")
 
-    geo_rows = [
-        [g.get("feature_name", ""), g.get("distance_meters", ""), g.get("source_dataset", ""), g.get("dataset_update_date", ""), g.get("verification_status", ""), g.get("risk_relevance", ""), g.get("required_next_action", "")]
-        for g in (report.get("geospatial") or {}).get("geospatial_findings", [])
+    error_rows = [
+        [
+            f.get("Finding ID", ""),
+            f.get("Document", ""),
+            f.get("Page", ""),
+            f.get("Field", ""),
+            f.get("Severity", ""),
+            f.get("Classification", ""),
+            f.get("Extracted", ""),
+            f.get("Explanation", ""),
+        ]
+        for f in report.get("all_findings", [])
     ]
     gov_rows = [
         [k.get("Document", ""), k.get("Khata Type", ""), k.get("Khata No.", ""), k.get("Rule Note", "")]
         for k in report.get("khata_rows", [])
     ] + [
-        [p.get("portal_name", ""), p.get("verification_status", ""), p.get("access_mode", ""), p.get("official_source_url", "")]
-        for p in (report.get("geospatial") or {}).get("government_integrations", [])
+        [es.get("source_authority", ""), es.get("retrieval_status", ""), es.get("property_identifiers_used", ""), "Manual Portal Verification Required"]
+        for es in report.get("external_searches", [])
     ]
-    suit = report.get("suitability") or {}
-    suit_rows = [
-        [p, suit.get("pillar_scores", {}).get(p, 0), suit.get("weights", {}).get(p, 0), "Weighted Pillar Score"]
-        for p in suit.get("weights", {})
-    ] + [
-        [f"Deduction: {d.get('pillar', '')}", f"-{d.get('points_deducted', 0)}", d.get("severity", ""), d.get("reason", "")]
-        for d in suit.get("deduction_ledger", [])
-    ]
+    _all_secs = report.get("sections_15") or report.get("sections") or report.get("sections_10") or []
+    sec10_tbl = next(
+        (s.get("table_rows") for s in _all_secs if s.get("section_number") in {15, 10} and "CLOSING" in str(s.get("title", "")).upper()),
+        [],
+    )
+    action_rows = [
+        [r.get("Priority", ""), r.get("Stage", ""), r.get("Required Action", ""), r.get("Authority / Proof", "")]
+        for r in (sec10_tbl or [])
+    ] or [[1, item, "Mandatory Pre-Closing Verification", "Advocate / Official Portal"] for item in report.get("advocate_checklist", [])]
     checklist_rows = [[i + 1, item, "Pending Buyer/Advocate Verification"] for i, item in enumerate(report.get("advocate_checklist", report.get("buyer_questions", [])))]
     doc_inv_rows = [
         [
@@ -756,10 +793,10 @@ def export_evidence_register_xlsx(report: Dict[str, Any]) -> bytes:
         ("Ownership_Chronology", ["Event ID", "Date", "Role", "Category", "Parties", "Source Doc", "Page", "Confidence"], [[e["event_id"], e["event_date"], e["event_date_type"], e["event_category"], e["involved_parties"], e["source_document"], e["source_page"], e["confidence"]] for e in report.get("events", [])]),
         ("Financial_EC_Entries", ["Document", "Types", "Borrower", "Lender", "Release Evidence", "Note"], [[m.get("Document", ""), m.get("Mortgage Types", ""), m.get("Borrower (Mortgagor)", ""), m.get("Lender (Mortgagee)", ""), m.get("Release / Closure Evidence", ""), m.get("Status Note", "")] for m in report.get("mortgage_rows", [])]),
         ("Government_Records", ["Record / Portal", "Type / Status", "Ref / Access Mode", "Note / Official URL"], gov_rows),
-        ("Geospatial_Findings", ["Feature Name", "Distance (m)", "Dataset", "Dataset Date", "Verification Status", "Risk Relevance", "Required Next Action"], geo_rows),
+        ("Error_Audit_Findings", ["Finding ID", "Document", "Page", "Field", "Severity", "Classification", "Extracted", "Explanation"], error_rows),
         ("Risk_Register", ["Risk ID", "Category", "Severity", "AI Confidence", "Explanation", "Recommended Action"], [[r.get("risk_id", ""), r.get("risk_category", ""), r.get("severity", ""), r.get("confidence", ""), r.get("explanation", ""), r.get("recommended_action", "")] for r in report.get("twelve_risk_items", [])]),
         ("Missing_Evidence", ["Recommended Document", "Why It Matters", "Suggested Authority"], [[m.get("Document Recommended", m) if isinstance(m, dict) else str(m), m.get("Why It Matters", "Establishes continuity or compliance") if isinstance(m, dict) else "-", m.get("Suggested Authority", "SRO / Revenue") if isinstance(m, dict) else "Competent Authority"] for m in (report.get("missing_doc_matrix") or report.get("missing_records", []))]),
-        ("Suitability_Scoring", ["Pillar / Deduction", "Score / Delta", "Weight / Severity", "Basis / Explanation"], suit_rows),
+        ("Closing_Action_Plan", ["Priority", "Stage", "Required Action", "Authority / Proof"], action_rows),
         ("Verification_Checklist", ["Item #", "Verification Step", "Status"], checklist_rows),
     ]
 

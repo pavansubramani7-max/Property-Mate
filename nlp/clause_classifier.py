@@ -7,6 +7,7 @@ import uuid
 from typing import List, Tuple
 
 from database.models import ClauseMatch, PageResult
+from utils.text_utils import extract_clean_sentence
 
 CLAUSE_SPECS: List[Tuple[str, re.Pattern[str], str]] = [
     (
@@ -92,25 +93,23 @@ def classify_clauses(pages: List[PageResult]) -> List[ClauseMatch]:
     for page in pages:
         text = page.raw_text or ""
         for clause_type, pattern, explanation in CLAUSE_SPECS:
-            m = pattern.search(text)
-            if not m:
-                continue
-            key = (clause_type, page.page_number)
-            if key in seen:
-                continue
-            seen.add(key)
-            start = max(0, m.start() - 50)
-            end = min(len(text), m.end() + 110)
-            snippet = re.sub(r"\s+", " ", text[start:end]).strip()
-            clauses.append(
-                ClauseMatch(
-                    clause_id=f"cls_{uuid.uuid4().hex[:8]}",
-                    clause_type=clause_type,
-                    page_number=page.page_number,
-                    snippet=snippet,
-                    explanation=explanation,
-                    confidence=0.88,
-                    requires_review=True,
+            for m in pattern.finditer(text):
+                snippet = extract_clean_sentence(text, m.start(), m.end(), max_len=320)
+                if not snippet:
+                    continue
+                key = (clause_type, page.page_number, snippet.lower())
+                if key in seen:
+                    continue
+                seen.add(key)
+                clauses.append(
+                    ClauseMatch(
+                        clause_id=f"cls_{uuid.uuid4().hex[:8]}",
+                        clause_type=clause_type,
+                        page_number=page.page_number,
+                        snippet=snippet,
+                        explanation=explanation,
+                        confidence=0.88,
+                        requires_review=True,
+                    )
                 )
-            )
     return clauses

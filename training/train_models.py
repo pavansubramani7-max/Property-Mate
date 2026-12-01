@@ -138,7 +138,7 @@ def train_all_models(
     disc_X, disc_y = build_discrepancy_training_corpus(seed=seed)
     disc_clf = NumpyFeatureSoftmaxClassifier()
     disc_metrics = disc_clf.fit(
-        disc_X, disc_y, val_fraction=0.20, epochs=650, lr=0.18, l2=4.0e-4, seed=seed
+        disc_X, disc_y, val_fraction=0.20, epochs=1100, lr=0.28, l2=8.0e-5, seed=seed
     )
     disc_path = out_dir / DISC_WEIGHTS_FILE
     disc_clf.save(disc_path)

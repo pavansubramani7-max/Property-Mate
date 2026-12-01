@@ -34,6 +34,31 @@ tab_users, tab_cats, tab_status = st.tabs(
 if tab_users.open:
     with tab_users:
         users = repo.list_users()
+        pending_users = [u for u in users if not u.is_active]
+        if pending_users:
+            with st.container(border=True):
+                st.markdown(f"**Pending owner permission requests ({len(pending_users)})**")
+                for pu in pending_users:
+                    pc1, pc2 = st.columns([2.5, 1.0], vertical_alignment="center")
+                    pc1.markdown(f"`{pu.username}` · {pu.full_name} ({role_display_name(pu.role)}, {pu.organisation})")
+                    if pc2.button("Approve & Activate", key=f"approve_{pu.username}", type="primary", width="stretch"):
+                        repo.set_user_active(pu.username, True)
+                        ws_repo.log_audit(current_user.username, current_user.role.value, "USER_APPROVED_BY_OWNER", details=pu.username)
+                        st.success(f"Approved '{pu.username}'.")
+                        st.rerun()
+
+        with st.form("admin_invite_code_form", border=True):
+            st.markdown("**Owner Permission / Invite Code (Privacy Gate for New Account Requests)**")
+            cur_code = auth_service.get_registration_invite_code()
+            new_code = st.text_input("Active Invite Permission Code", value=cur_code, key="admin_invite_code_inp")
+            if st.form_submit_button("Update Invite Code", icon=":material/key:"):
+                if new_code.strip():
+                    repo.set_setting("registration_invite_code", new_code.strip())
+                    ws_repo.log_audit(current_user.username, current_user.role.value, "INVITE_CODE_UPDATED")
+                    st.success("Owner invite permission code updated.")
+                else:
+                    st.error("Invite code cannot be empty.")
+
         user_df = pd.DataFrame(
             [
                 {

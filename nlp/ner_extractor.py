@@ -69,6 +69,7 @@ EXPLICIT_PATTERNS: List[Tuple[str, re.Pattern[str]]] = [
         "Seller",
         re.compile(
             r"(?im)^[^\S\n]*(?:[0-9೧-೯०-९௦-௯౦-౯൦-൯]+[\.\)]\s*)?(?:seller|vendor|executant(?:\(s\))?|name\s+of\s+executant|first\s+party|donor|"
+            r"transferor|assignor|mortgagor|borrower|"
             r"releasor|ಮಾರಾಟಗಾರ(?:ರು|ರ\s+ಹೆಸರು)?|ಕ್ರಯಕ್ಕೆ\s+ಕೊಡುವವರು|ಮಾರುವವರು|ಮಾರಾಟ\s+ಮಾಡುವವರು|"
             r"ವಿಕ್ರಯದಾರ(?:ರು)?|ವಿಕ್ರೇತ(?:ರು)?|ಬರೆಸಿಕೊಟ್ಟವರು|ಬರೆದುಕೊಟ್ಟವರು|ದಾನಿ|ದಾನ\s+ಕೊಡುವವರು|"
             r"ಬಿಡುಗಡೆದಾರ(?:ರು)?|ಹಕ್ಕು\s+ಬಿಡುಗಡೆದಾರ(?:ರು)?|"
@@ -76,13 +77,15 @@ EXPLICIT_PATTERNS: List[Tuple[str, re.Pattern[str]]] = [
             r"विक्रेता(?:\s+का\s+नाम)?|प्रथम\s+पक्ष(?:कार)?|दानकर्ता|निष्पादक|"
             r"விற்பனையாளர்|எழுதிக்கொடுப்பவர்|விற்பவர்|முதல்\s+தரப்பு|தானம்\s+கொடுப்பவர்|"
             r"విక్రేత|అమ్మకందారు|మొదటి\s+పక్షం|వ్రాసియిచ్చువారు|దాత|"
-            r"വിൽപ്പനക്കാരൻ|വില്പനക്കാരൻ|എഴുതിക്കൊടുക്കുന്നയാൾ|ഒന്നാം\s+കക്ഷി|ദാതാവ്)[ \t]*[:\-]+\s*([^\n]{2,140})"
+            r"വിൽപ്പനക്കാരൻ|വില്പനക്കാരൻ|എഴുതിക്കൊടുക്കുന്നയാൾ|ഒന്നാം\s+കക്ഷി|ദാതാവ്)"
+            r"(?:[\s/]+(?:seller|vendor|executant(?:\(s\))?|first\s+party|transferor|donor|owner|name))?[ \t]*[:\-]+\s*([^\n]{2,140})"
         ),
     ),
     (
         "Buyer",
         re.compile(
-            r"(?im)^[^\S\n]*(?:[0-9೧-೯०-९௦-௯౦-౯൦-൯]+[\.\)]\s*)?(?:buyer|purchaser|purchased\s+by|vendee|claimant(?:\(s\))?|second\s+party|donee|"
+            r"(?im)^[^\S\n]*(?:[0-9೧-೯०-९௦-௯౦-౯൦-൯]+[\.\)]\s*)?(?:buyer(?:\s+reference)?|purchaser|purchased\s+by|vendee|claimant(?:\(s\))?|second\s+party|donee|"
+            r"transferee|assignee|allottee|mortgagee|lender|"
             r"releasee|deponent|declarant|certificate\s+holder|"
             r"ಖರೀದಿದಾರ(?:ರು|ರ\s+ಹೆಸರು)?|ಖರೀದಿಸಿದವರು|ಕೊಳ್ಳುವವರು|ಕ್ರಯದಾರ(?:ರು)?|ಕ್ರಯಗಾರ(?:ರು)?|"
             r"ಕ್ರಯಕ್ಕೆ\s+(?:ಪಡೆಯುವವರು|ತೆಗೆದುಕೊಳ್ಳುವವರು)|ಬರೆಸಿಕೊಂಡವರು|ಬರೆದುಕೊಂಡವರು|ದಾನಗ್ರಹಿ|ದಾನ\s+ಪಡೆಯುವವರು|"
@@ -90,7 +93,8 @@ EXPLICIT_PATTERNS: List[Tuple[str, re.Pattern[str]]] = [
             r"क्रेता(?:\s+का\s+नाम)?|खरीदार|द्वितीय\s+पक्ष(?:कार)?|दानग्राही|दावेदार|"
             r"வாங்குபவர்|எழுதிவாங்குபவர்|கிரயம்\s+பெறுபவர்|இரண்டாம்\s+தரப்பு|தானம்\s+பெறுபவர்|"
             r"కొనుగోలుదారు(?:డు)?|రెండవ\s+పక్షం|వ్రాసిపుచ్చుకొనువారు|గ్రహీత|"
-            r"വാങ്ങുന്നയാൾ|എഴുതിവാങ്ങുന്നയാൾ|രണ്ടാം\s+കക്ഷി|സ്വീകർത്താവ്)[ \t]*[:\-]+\s*([^\n]{2,140})"
+            r"വാങ്ങുന്നയാൾ|എഴുതിവാങ്ങുന്നയാൾ|രണ്ടാം\s+കക്ഷി|സ്വീകർത്താവ്)"
+            r"(?:[\s/]+(?:buyer|purchaser|vendee|claimant(?:\(s\))?|second\s+party|transferee|allottee|owner|name))?[ \t]*[:\-]+\s*([^\n]{2,140})"
         ),
     ),
     (
@@ -143,6 +147,7 @@ EXPLICIT_PATTERNS: List[Tuple[str, re.Pattern[str]]] = [
             r"(?im)(?<!\w)(?:certificate\s*(?:no\.?|number)|registration\s*(?:no\.?|number)|"
             r"registered\s+as\s+(?:document|doc\.?)\s*(?:no\.?|number)?|sale\s+deed\s*(?:no\.?|number)|"
             r"(?:document|doc\.?)\s*(?:no\.?|number)|notary\s+(?:book|reg\.?)\s*(?:no\.?|number)|"
+            r"ಪ್ರಮಾಣಪತ್ರ\s*ಉಲ್ಲೇಖ\s*(?:ಸಂಖ್ಯೆ|ನಂ\.?)|ಉಲ್ಲೇಖ\s*(?:ಸಂಖ್ಯೆ|ನಂ\.?)|"
             r"ನೋಂದಣಿ\s*(?:ಸಂಖ್ಯೆ|ನಂ\.?)|ದಸ್ತಾವೇಜು\s*(?:ಸಂಖ್ಯೆ|ನಂ\.?)|ಪತ್ರ\s*ಸಂಖ್ಯೆ|ಪ್ರಮಾಣಪತ್ರ\s*(?:ಸಂಖ್ಯೆ|ನಂ\.?)|"
             r"पंजीकरण\s*(?:संख्या|नं\.?))[ \t]*[:\-]?[ \t]*([A-Z0-9][A-Za-z0-9/\-]{3,45})"
         ),
@@ -205,15 +210,18 @@ EXPLICIT_PATTERNS: List[Tuple[str, re.Pattern[str]]] = [
         "Sale consideration",
         re.compile(
             r"(?im)(?:sale\s+consideration|consideration\s+amount|total\s+consideration|market\s+value|"
-            r"ಕ್ರಯದ\s+ಮೊತ್ತ|ಕ್ರಯ\s+ಮೌಲ್ಯ|ಪ್ರತಿಫಲ\s+ಮೊತ್ತ|ಮಾರಾಟ\s+ಬೆಲೆ|विक्रय\s+प्रतिफल)[ \t]*(?:of|:|\-|ರೂ\.?)?[ \t\n]*"
-            r"((?:Rs\.?|INR|₹|ರೂ\.?)\s*[0-9೦-೯०-९,]+(?:\.\d{1,2})?(?:/-)?)"
+            r"ಕ್ರಯದ\s+ಮೊತ್ತ|ಕ್ರಯದ\s+ಮೌಲ್ಯ|ಕ್ರಯ\s+ಮೌಲ್ಯ|ಮಾರಾಟ\s+ಮೌಲ್ಯ|ಪ್ರತಿಫಲ\s+ಮೊತ್ತ|ಮಾರಾಟ\s+ಬೆಲೆ|"
+            r"ಪೂರ್ಣ\s+ಕ್ರಯದ\s+ಪ್ರತಿಫಲ(?:ವನ್ನು)?|ಒಟ್ಟು|विक्रय\s+प्रतिफल)[ \t]*(?:of|:|\-|ರೂ\.?)?[ \t\n]*"
+            r"((?:Rs\.?|INR|₹|ರೂ\.?)\s*[0-9೦-೯०-९,]{4,}(?:\.\d{1,2})?(?:/-)?)"
         ),
     ),
     (
         "Property location",
         re.compile(
-            r"(?im)(?:property\s+location|situated\s+at|situated\s+in|village\s*/\s*locality|location|property\s+address|address|"
-            r"ಆಸ್ತಿಯ\s+ಸ್ಥಳ(?:\s+ಮತ್ತು\s+ವಿಳಾಸ)?|ಆಸ್ತಿ\s+ವಿಳಾಸ|ವಿಳಾಸ|ಸ್ಥಳ|ಗ್ರಾಮ|ಪಟ್ಟಣ|पता|स्थान)(?:[ \t]*[:\-][ \t]*|[ \t]*\n[ \t]*)([^\n]{3,160})"
+            r"(?im)(?:(?:property\s+location|situated\s+at|situated\s+in|village\s*/\s*locality|location|property\s+address|"
+            r"ಆಸ್ತಿಯ\s+ಸ್ಥಳ(?:\s+ಮತ್ತು\s+ವಿಳಾಸ)?|ಆಸ್ತಿ\s+ವಿಳಾಸ)(?:[ \t]*[:\-][ \t]*|[ \t]*\n[ \t]*)|"
+            r"(?:^[^\S\n]*|\|\s*)(?:address|location|ಸ್ಥಳ|ವಿಳಾಸ|पता|स्थान)[ \t]*[:\-][ \t]*)"
+            r"(?!\s*(?:ಸಾಕ್ಷಿದಾರರ|signature|____))([^\n|]{3,160})"
         ),
     ),
     (
@@ -260,15 +268,33 @@ PROSE_PARTY_PATTERNS: List[Tuple[str, re.Pattern[str]]] = [
     (
         "Seller",
         re.compile(
-            r"(?i)\bexecuted\s+by\s+(?:Sri\.?|Shri\.?|Smt\.?|Mr\.?|Mrs\.?|Ms\.?|Dr\.?)?\s*"
-            r"([A-Z][A-Za-z.\s]{2,50}?)(?=\s*(?:,|S/o|D/o|W/o|aged|residing|in\s+favour\s+of|\())"
+            r"(?i)\b(?:executed|sold|conveyed|transferred)\s+by\s+(?:Sri\.?|Shri\.?|Smt\.?|Mr\.?|Mrs\.?|Ms\.?|Dr\.?)?\s*"
+            r"([A-Z][A-Za-z.\s]{2,50}?)(?=\s*(?:,|S/o|D/o|W/o|aged|residing|in\s+favour\s+of|\bto\s+(?:Sri|Shri|Smt|Mr|Mrs|Ms|Dr|M/s|[A-Z][a-z]+)|\())"
         ),
     ),
     (
         "Buyer",
         re.compile(
-            r"(?i)\bin\s+favour\s+of\s+(?:Sri\.?|Shri\.?|Smt\.?|Mr\.?|Mrs\.?|Ms\.?|Dr\.?)?\s*"
-            r"([A-Z][A-Za-z.\s]{2,50}?)(?=\s*(?:,|S/o|D/o|W/o|aged|residing|for\s+a\s+sale|\(|herein))"
+            r"(?i)\b(?:in\s+favour\s+of|(?:executed|sold|conveyed|transferred)\s+by\s+[^\n]{3,90}?\s+to)\s+"
+            r"(?:Sri\.?|Shri\.?|Smt\.?|Mr\.?|Mrs\.?|Ms\.?|Dr\.?)?\s*"
+            r"([A-Z][A-Za-z.\s]{2,50}?)(?=\s*(?:,|S/o|D/o|W/o|aged|residing|for\s+a\s+sale|\bfor\s+(?:Rs\.?|INR|₹)|\(|herein))"
+        ),
+    ),
+    # English table / stacked block header: "Seller / Vendor:\nSri Ramesh Kumar" or "Buyer / Purchaser\nSmt. Anita Sharma"
+    (
+        "Seller",
+        re.compile(
+            r"(?im)^[^\S\n]*(?:[0-9]+\.\s*)?(?:seller|vendor|first\s+party|executant|transferor)(?:[\s/]+(?:seller|vendor|first\s+party|name))?\s*[:\-]?\s*\n+"
+            r"\s*(?:Sri\.?|Shri\.?|Smt\.?|Mr\.?|Mrs\.?|Ms\.?|Dr\.?)?\s*([A-Z][A-Za-z.\s]{2,60}?)"
+            r"(?=\s*(?:,|\(|S/o|D/o|W/o|C/o|son\s+of|daughter\s+of|wife\s+of|aged|residing|\n|$))"
+        ),
+    ),
+    (
+        "Buyer",
+        re.compile(
+            r"(?im)^[^\S\n]*(?:[0-9]+\.\s*)?(?:buyer|purchaser|vendee|second\s+party|claimant|transferee)(?:[\s/]+(?:buyer|purchaser|second\s+party|name))?\s*[:\-]?\s*\n+"
+            r"\s*(?:Sri\.?|Shri\.?|Smt\.?|Mr\.?|Mrs\.?|Ms\.?|Dr\.?)?\s*([A-Z][A-Za-z.\s]{2,60}?)"
+            r"(?=\s*(?:,|\(|S/o|D/o|W/o|C/o|son\s+of|daughter\s+of|wife\s+of|aged|residing|\n|$))"
         ),
     ),
     (
@@ -321,6 +347,24 @@ PROSE_PARTY_PATTERNS: List[Tuple[str, re.Pattern[str]]] = [
             r"(?=\s*(?:,|\(|ತಂದೆ|ಗಂಡ|ಪತ್ನಿ|ಧರ್ಮಪತ್ನಿ|ಮಗ|ಮಗಳು|ಪುತ್ರ|ಪುತ್ರಿ|ಬಿನ್|ಕೋಂ|ವಯಸ್ಸು|ಪ್ರಾಯ|ವಾಸ|\n))"
         ),
     ),
+    # Kannada Affidavit Deponent & E-Khata current owner:
+    (
+        "Buyer",
+        re.compile(
+            r"(?:ನಾನು,?\s+|ಪ್ರಮಾಣಪತ್ರದಾರ(?:ಳಾದ|ರಾದ)\s+|ತೆರಿಗೆ\s+ವಹಿಯಲ್ಲಿ\s+)"
+            r"(?:ಶ್ರೀಯುತ\s+|ಶ್ರೀಮತಿ\.?\s+|ಶ್ರೀ\.?\s+|ಕುಮಾರಿ\s+)([A-Za-z\u0C80-\u0CFF.\s]{2,65}?)"
+            r"(?=\s*(?:,|\(|ಕೋಂ|ತಂದೆ|ಗಂಡ|ಪತ್ನಿ|ಮಗ|ಮಗಳು|ವಯಸ್ಸು|ಅವರ\s+ಹೆಸರನ್ನು|\n))"
+        ),
+    ),
+    # Kannada Advocate / Notary Attestation:
+    (
+        "Witness",
+        re.compile(
+            r"(?:ಗುರುತಿಸಿದವರು\s*(?:\([^)]+\))?|ನನ್ನ\s+ಸಮಕ್ಷಮದಲ್ಲಿ\s+ಪ್ರಮಾಣೀಕರಿಸಿ\s+ಸಹಿ\s+ಮಾಡಲಾಗಿದೆ|ಕರಡು\s+ತಯಾರಿಸಿದವರು)\s*[:\-]\s*\n?\s*"
+            r"(?:ಶ್ರೀಯುತ\s+|ಶ್ರೀಮತಿ\.?\s+|ಶ್ರೀ\.?\s+)?([A-Za-z\u0C80-\u0CFF.\s]{2,65}?)"
+            r"(?=\s*(?:,|\(|ವಕೀಲರು|ನೋಟರಿ|ನಂ\.|\n|$))"
+        ),
+    ),
     # Kannada prose: require '-ರಾದ' OR an honorific (ಶ್ರೀ/ಶ್ರೀಮತಿ/...) so normal clauses like
     # "ಮಾರಾಟಗಾರರು ದೃಢೀಕರಿಸಿರುತ್ತಾರೆ" are never mistaken for party names
     (
@@ -370,7 +414,7 @@ PROSE_PARTY_PATTERNS: List[Tuple[str, re.Pattern[str]]] = [
         re.compile(
             r"(?:ಹಿಂದಿನ\s+ಮಾಲೀಕ(?:ರಾದ|ರು)?|ಮೂಲ\s+ಮಾಲೀಕ(?:ರಾದ|ರು)?|ಪೂರ್ವ\s+ಮಾಲೀಕ(?:ರಾದ|ರು)?|ಮೂಲತಃ)\s*(?:[:\-]+\s*)?"
             r"(?:(?:ಶ್ರೀಯುತ|ಶ್ರೀಮತಿ\.?|ಶ್ರೀ\.?|ಕುಮಾರಿ|ದಿವಂಗತ)\s+)?([A-Za-z\u0C80-\u0CFF.\s]{2,65}?)"
-            r"(?=\s*(?:,|\(|ತಂದೆ|ಬಿನ್|ಕೋಂ|ಮಗ|ಮಗಳು|ರವರಿಂದ|ರವರು|ಅವರಿಗೆ|ಅವರು|\n))"
+            r"(?=\s*(?:,|\(|ತಂದೆ|ಬಿನ್|ಕೋಂ|ಮಗ|ಮಗಳು|ರವರಿಂದ|ಅವರಿಂದ|ರವರು|ಅವರಿಗೆ|ಅವರು))"
         ),
     ),
     (
@@ -560,32 +604,32 @@ INLINE_ROLE_RE: List[Tuple[str, re.Pattern[str]]] = [
     (
         "Seller",
         re.compile(
-            rf"(?i)(?<![A-Za-z\u0900-\u097F])(?:seller|vendor|executant|ಮಾರಾಟಗಾರ(?:ರು)?|ವಿಕ್ರಯದಾರ(?:ರು)?|ಬರೆಸಿಕೊಟ್ಟವರು|ಬರೆದುಕೊಟ್ಟವರು|ದಾನಿ|विक्रेता|விற்பனையாளர்|எழுதிக்கொடுப்பவர்|విక్రేత|വിൽപ്പനക്കാരൻ|വില്പനക്കാരൻ)[ \t]*[:\-]+[ \t]*"
-            rf"([{_ALL_6_SCRIPTS}.\s]{{2,65}}?)(?=\s*(?:,|;|\n|\band\b|acquired|S/o|W/o|D/o|aged|residing|ತಂದೆ|ಗಂಡ|ಪತ್ನಿ|ಧರ್ಮಪತ್ನಿ|ಮಗ|ಮಗಳು|ಬಿನ್|ಕೋಂ|ವಯಸ್ಸು|ಪ್ರಾಯ|ವಾಸ|ನಿವಾಸಿ|ರವರು|ಇವರು|ಅವರು|पुत्र|पत्नी|आयु|निवासी|தந்தை|கணவர்|மகன்|மகள்|வயது|తండ్రి|భర్త|వయస్సు|గారు|പിതാവ്|ഭർത്താവ്|വയസ്സ്))"
+            rf"(?i)(?<![A-Za-z\u0900-\u097F])(?:seller|vendor|executant|ಮಾರಾಟಗಾರ(?:ರಾದ|ರು)?|ವಿಕ್ರಯದಾರ(?:ರಾದ|ರು)?|ಬರೆಸಿಕೊಟ್ಟವ(?:ರಾದ|ರು)|ಬರೆದುಕೊಟ್ಟವ(?:ರಾದ|ರು)|ದಾನಿ|विक्रेता|விற்பனையாளர்|எழுதிக்கொடுப்பவர்|విక్రేత|വിൽപ്പനക്കാരൻ|വില്പനക്കാരൻ)[ \t]*[:\-]+[ \t]*"
+            rf"([{_ALL_6_SCRIPTS}.\s]{{2,65}}?)(?=\s*(?:,|;|\n|\||\band\b|acquired|S/o|W/o|D/o|aged|residing|ತಂದೆ|ಗಂಡ|ಪತ್ನಿ|ಧರ್ಮಪತ್ನಿ|ಮಗ|ಮಗಳು|ಬಿನ್|ಕೋಂ|ವಯಸ್ಸು|ಪ್ರಾಯ|ವಾಸ|ನಿವಾಸಿ|ರವರು|ಇವರು|ಅವರು|पुत्र|पत्नी|आयु|निवासी|தந்தை|கணவர்|மகன்|மகள்|வயது|తండ్రి|భర్త|వయస్సు|గారు|പിതാവ്|ഭർത്താവ്|വയസ്സ്))"
         ),
     ),
     (
         "Buyer",
         re.compile(
-            rf"(?i)(?<![A-Za-z\u0900-\u097F])(?:buyer|purchaser|vendee|claimant|ಖರೀದಿದಾರ(?:ರು)?|ಕ್ರಯದಾರ(?:ರು)?|ಬರೆಸಿಕೊಂಡವರು|ಬರೆದುಕೊಂಡವರು|ದಾನಗ್ರಹಿ|(?<![\u0900-\u097F])क्रेता|खरीदार|வாங்குபவர்|எழுதிவாங்குபவர்|కొనుగోలుదారు(?:డు)?|വാങ്ങുന്നയാൾ|എഴുതിവാങ്ങുന്നയാൾ)[ \t]*[:\-]+[ \t]*"
-            rf"([{_ALL_6_SCRIPTS}.\s]{{2,65}}?)(?=\s*(?:,|;|\n|\band\b|S/o|W/o|D/o|aged|residing|ತಂದೆ|ಗಂಡ|ಪತ್ನಿ|ಧರ್ಮಪತ್ನಿ|ಮಗ|ಮಗಳು|ಬಿನ್|ಕೋಂ|ವಯಸ್ಸು|ಪ್ರಾಯ|ವಾಸ|ನಿವಾಸಿ|ರವರು|ಇವರು|ಅವರು|पुत्र|पत्नी|आयु|निवासी|தந்தை|கணவர்|மகன்|மகள்|வயது|తండ్రి|భర్త|వయస్సు|గారు|പിതാവ്|ഭർത്താവ്|വയസ്സ്))"
+            rf"(?i)(?<![A-Za-z\u0900-\u097F])(?:buyer|purchaser|vendee|claimant|ಖರೀದಿದಾರ(?:ರಾದ|ರು)?|ಖರೀದಿಸಿದವ(?:ರಾದ|ರು)|ಕ್ರಯದಾರ(?:ರಾದ|ರು)?|ಬರೆಸಿಕೊಂಡವ(?:ರಾದ|ರು)|ಬರೆದುಕೊಂಡವ(?:ರಾದ|ರು)|ದಾನಗ್ರಹಿ|(?<![\u0900-\u097F])क्रेता|खरीदार|வாங்குபவர்|எழுதிவாங்குபவர்|కొనుగోలుదారు(?:డు)?|വാങ്ങുന്നയാൾ|എഴുതിവാങ്ങുന്നയാൾ)[ \t]*[:\-]+[ \t]*"
+            rf"([{_ALL_6_SCRIPTS}.\s]{{2,65}}?)(?=\s*(?:,|;|\n|\||\band\b|S/o|W/o|D/o|aged|residing|ತಂದೆ|ಗಂಡ|ಪತ್ನಿ|ಧರ್ಮಪತ್ನಿ|ಮಗ|ಮಗಳು|ಬಿನ್|ಕೋಂ|ವಯಸ್ಸು|ಪ್ರಾಯ|ವಾಸ|ನಿವಾಸಿ|ರವರು|ಇವರು|ಅವರು|पुत्र|पत्नी|आयु|निवासी|தந்தை|கணவர்|மகன்|மகள்|வயது|తండ్రి|భర్త|వయస్సు|గారు|പിതാവ്|ഭർത്താവ്|വയസ്സ്))"
         ),
     ),
     (
         "Previous owner",
         re.compile(
-            rf"(?i)(?:previous\s+owner|prior\s+owner|ಹಿಂದಿನ\s+ಮಾಲೀಕ(?:ರು)?|ಮೂಲ\s+ಮಾಲೀಕ(?:ರು)?|ಪೂರ್ವ\s+ಮಾಲೀಕ(?:ರು)?|पूर्व\s+स्वामी|முந்தைய\s+உரிமையாளர்|మునుపటి\s+యజమాని|മുമ്പത്തെ\s+ഉടമ)[ \t]*[:\-]?[ \t]*"
-            rf"([{_ALL_6_SCRIPTS}.\s]{{2,65}}?)(?=\s*(?:,|;|\n|\band\b|S/o|W/o|D/o|aged|who|vide|ತಂದೆ|ಬಿನ್|ಕೋಂ|ಮಗ|ಮಗಳು|ರವರು|ರವರಿಂದ|पुत्र|से|இடமிருந்து|గారి|ൽ))"
+            rf"(?i)(?:previous\s+owner|prior\s+owner|ಹಿಂದಿನ\s+ಮಾಲೀಕ(?:ರಾದ|ರು)|ಹಿಂದಿನ\s+ಖಾತೆದಾರ(?:ರ\s+ಹೆಸರು|ರು)?[ \t]*[:\-]|ಮೂಲ\s+ಮಾಲೀಕ(?:ರಾದ|ರು)?|ಪೂರ್ವ\s+ಮಾಲೀಕ(?:ರಾದ|ರು)?|पूर्व\s+स्वामी|முந்தைய\s+உரிமையாளர்|మునుపటి\s+యజమాని|മുമ്പത്തെ\s+ഉടമ)[ \t]*[:\-]?[ \t]*"
+            rf"([{_ALL_6_SCRIPTS}.\s]{{2,65}}?)(?=\s*(?:,|;|\n|\||\band\b|S/o|W/o|D/o|aged|who|vide|ತಂದೆ|ಬಿನ್|ಕೋಂ|ಮಗ|ಮಗಳು|ರವರು|ರವರಿಂದ|ಅವರಿಂದ|पुत्र|से|இடமிருந்து|గారి|ൽ))"
         ),
     ),
 ]
 
 BOUNDARY_RE = re.compile(
-    r"(?im)(?:^[ \t]*|\|\s*|;\s*|on\s+the\s+|bounded\s+on\s+the\s+)"
+    r"(?im)(?:^[ \t]*(?:ಚಕ್ಕುಬಂದಿ\s*[—:\-–]+\s*|ಗಡಿ\s*[—:\-–]+\s*|bounded\s+(?:on\s+the\s+)?|on\s+the\s+)?|\|\s*|;\s*|on\s+the\s+|bounded\s+on\s+the\s+)"
     r"(North|South|East|West|ಉತ್ತರಕ್ಕೆ|ಉತ್ತರ|ದಕ್ಷಿಣಕ್ಕೆ|ದಕ್ಷಿಣ|ಪೂರ್ವಕ್ಕೆ|ಪೂರ್ವ|ಪಶ್ಚಿಮಕ್ಕೆ|ಪಶ್ಚಿಮ|"
     r"उत्तर|दक्षिण|पूर्व|पश्चिम|கிழக்கு|மேற்கு|வடக்கு|தெற்கு|తూర్పు|పడమర|ఉత్తరం|దక్షిణం|കിഴക്ക്|പടിഞ്ഞാറ്|വടക്ക്|തെക്ക്)"
     r"(?:\s*\([^)\n]{2,25}\)|\s+by)?(?:[ \t]*[:\-][ \t]*|[ \t]*\n[ \t]*)"
-    r"([^\n;|]{2,90}?)(?=\s*(?:\||;|$|\n|\b(?:North|South|East|West)\s*[:\-]))"
+    r"([^\n;|]{2,95}?)(?=\s*(?:\||;|$|\n|\b(?:North|South|East|West)\s*[:\-]))"
 )
 
 VILLAGE_PROSE_RE = re.compile(
@@ -599,22 +643,29 @@ WITNESS_BLOCK_RE = re.compile(
 )
 
 
+_DUP_SIGNS_RE = re.compile(
+    r"([\u0901-\u0903\u093E-\u094D\u0C82\u0C83\u0CBE-\u0CCD\u0B82\u0BBE-\u0BCD\u0C01-\u0C03\u0C3E-\u0C4D\u0D02\u0D03\u0D3E-\u0D4D])\1+"
+)
+
+
 def _clean_person_name(raw: str) -> str:
     """Trim honorifics/trailing biographical clauses while preserving exact name spelling."""
-    val = re.sub(r"\s+", " ", raw).strip(" .,:;-()")
-    # Strip leading honorifics across all 6 languages (longer forms before shorter prefixes)
+    val = _DUP_SIGNS_RE.sub(r"\1", raw or "")
+    val = re.sub(r"\s+", " ", val).strip(" .,:;-()")
+    # Strip leftover grammatical prefixes and stacked honorifics across all 6 languages
+    val = re.sub(r"^(?:ರಾದ|ಆದ|ರವರಾದ|ಆಯಿನ|ആയ|ஆன)\s+", "", val)
     val = re.sub(
-        r"^(?:Sri\.?|Shri\.?|Smt\.?|Mr\.?|Mrs\.?|Ms\.?|Dr\.?|Late|"
+        r"^(?:(?:Sri\.?|Shri\.?|Smt\.?|Mr\.?|Mrs\.?|Ms\.?|Dr\.?|Late|"
         r"ಶ್ರೀಯುತ|ಶ್ರೀಮತಿ\.?|ಶ್ರೀ\.?|ಕುಮಾರಿ|ದಿವಂಗತ|"
         r"श्रीमती|श्री|सुश्री|स्व\.?|"
         r"திருமதி\.?|திரு\.?|செல்வி\.?|"
         r"శ్రీమతి\.?|శ్రీ\.?|"
-        r"ശ്രീമതി\.?|ശ്രീ\.?)\s+",
+        r"ശ്രീമതി\.?|ശ്രീ\.?)\s+)+",
         "",
         val,
         flags=re.IGNORECASE,
     )
-    # Cut at common English/Kannada/Hindi/Tamil/Telugu/Malayalam biographical markers
+    # Cut at common English/Kannada/Hindi/Tamil/Telugu/Malayalam biographical/deed reference tails
     val = re.split(
         r"\s*(?:,\s*(?:S/o|D/o|W/o|C/o|son\s+of|daughter\s+of|wife\s+of|aged|residing|r/o|permanent|"
         r"ತಂದೆ|ಗಂಡ|ಪತ್ನಿ|ಧರ್ಮಪತ್ನಿ|ಮಗ|ಮಗಳು|ಪುತ್ರ|ಪುತ್ರಿ|ಬಿನ್|ಕೋಂ|ಸ/ಆಫ್|ಬಿ/ಆಫ್|ವೈ/ಆಫ್|ಡಾ/ಆಫ್|ವಯಸ್ಸು|ಪ್ರಾಯ|ವರ್ಷ|ವಾಸ|ಸಾಕಿನ್|ನಿವಾಸಿ|"
@@ -622,14 +673,14 @@ def _clean_person_name(raw: str) -> str:
         r"தந்தை|கணவர்|மகன்|மகள்|த/பெ|க/பெ|வயது|வசிக்கும்|"
         r"తండ్రి|భర్త|కుమారుడు|కుమార్తె|వయస్సు|నివాసి|"
         r"പിതാവ്|ഭർത്താവ്|മകൻ|മകൾ|വയസ്സ്|താമസം)|"
-        r"\(\s*(?:hereinafter|ಇನ್ನು\s+ಮುಂದೆ|S/o|W/o|D/o|ತಂದೆ|ಗಂಡ|ಪತ್ನಿ|ಧರ್ಮಪತ್ನಿ|ಬಿನ್|ಕೋಂ)|\baged\s+about\b|\bresiding\s+at\b|\bS/o\b|\bW/o\b|\bD/o\b|"
-        r"\s+(?:ತಂದೆ|ಗಂಡ|ಪತ್ನಿ|ಧರ್ಮಪತ್ನಿ|ಮಗ|ಮಗಳು|ಪುತ್ರ|ಪುತ್ರಿ|ಬಿನ್|ಕೋಂ|ಸ/ಆಫ್|ಬಿ/ಆಫ್|ವಯಸ್ಸು|ಪ್ರಾಯ|ವಾಸ|ಸಾಕಿನ್|ನಿವಾಸಿ|ರವರು|ರವರ|ಇವರು|ಇವರಿಗೆ|ಇವರಿಂದ|ಅವರು|ಅವರಿಗೆ|ಅವರ|"
+        r"\(\s*(?:hereinafter|ಇನ್ನು\s+ಮುಂದೆ|under|vide|through|Mother\s+Deed|Sale\s+Deed|S/o|W/o|D/o|ತಂದೆ|ಗಂಡ|ಪತ್ನಿ|ಧರ್ಮಪತ್ನಿ|ಬಿನ್|ಕೋಂ)|\baged\s+about\b|\bresiding\s+at\b|\bS/o\b|\bW/o\b|\bD/o\b|\b(?:under|vide)\s+(?:Registered|Mother|Sale|Gift)\b|"
+        r"\s+(?:ತಂದೆ|ಗಂಡ|ಪತ್ನಿ|ಧರ್ಮಪತ್ನಿ|ಮಗ|ಮಗಳು|ಪುತ್ರ|ಪುತ್ರಿ|ಬಿನ್|ಕೋಂ|ಸ/ಆಫ್|ಬಿ/ಆಫ್|ವಯಸ್ಸು|ಪ್ರಾಯ|ವಾಸ|ಸಾಕಿನ್|ನಿವಾಸಿ|ರವರು|ರವರ|ಇವರು|ಇವರಿಗೆ|ಇವರಿಂದ|ಅವರು|ಅವರಿಗೆ|ಅವರ|ರವರಿಂದ|"
         r"पुत्र|पुत्री|पत्नी|आयु|उम्र|निवासी|தந்தை|கணவர்|மகன்|மகள்|வயது|வசிக்கும்|அவர்கள்|తండ్రి|భర్త|వయస్సు|గారు|പിതാവ്|ഭർത്താവ്|വയസ്സ്|താമസം)\b)",
         val,
         maxsplit=1,
         flags=re.IGNORECASE,
     )[0]
-    val = re.sub(r"\s+", " ", val).strip(" .,:;-")
+    val = re.sub(r"\s+", " ", val).strip(" .,:;-()")
     return val
 
 
@@ -641,7 +692,20 @@ def _is_valid_person_name(name: str) -> bool:
         return False
     if re.fullmatch(r"[\d\W_]+", name):
         return False
-    if any(bad in lowered for bad in ("hereinafter", "schedule property", "signature", "thumb impression", "ಸಹಿ")):
+    bad_terms = (
+        "hereinafter", "schedule property", "signature", "thumb impression", "ಸಹಿ",
+        "recital", "root of title", "verification", "bhoomi rtc", "zero loans",
+        "attachments", "encumbrance", "a-khata", "affidavit", "to be filled",
+        "cleanly vested", "with zero", "under bhoomi", "revenue", "department",
+    )
+    if any(bad in lowered for bad in bad_terms):
+        return False
+    words = [w for w in name.split() if w]
+    has_ascii_upper = any("A" <= ch <= "Z" for ch in name)
+    has_ascii_lower = any("a" <= ch <= "z" for ch in name)
+    if len(words) >= 3 and has_ascii_upper and not has_ascii_lower and any(len(w) > 3 for w in words):
+        return False
+    if len(words) >= 6:
         return False
     return True
 
@@ -669,8 +733,18 @@ def _append_entity(
         if not _is_valid_person_name(cleaned):
             return
     else:
-        cleaned = re.sub(r"\s+", " ", raw_val).strip(" .,:;-")
+        cleaned = _DUP_SIGNS_RE.sub(r"\1", raw_val or "")
+        cleaned = re.sub(r"\s+", " ", cleaned).strip(" .,:;")
+        if not cleaned.endswith("/-"):
+            cleaned = cleaned.rstrip("-")
+        cleaned = cleaned.strip()
         if not cleaned or len(cleaned) < 2:
+            return
+        if entity_type.startswith("Boundary (") and (
+            cleaned.lower() in {"to be filled later", "to be filled later by layout promoter", "nil", "-"}
+            or cleaned.lower().startswith("with ")
+            or "easement rights" in cleaned.lower()
+        ):
             return
 
     dedup_key = (entity_type, cleaned.lower(), page.page_number)
@@ -704,12 +778,22 @@ def _heal_pdf_line_wraps(text: str) -> str:
     """Join soft PDF line wraps inside parenthetical labels, hyphenated IDs, and mid-word Indic breaks."""
     if not text:
         return ""
+    text = _DUP_SIGNS_RE.sub(r"\1", text)
     # 1. Unclosed parenthetical label wrapped across newline: (PID / E-Swathu\nID)
     text = re.sub(r"\(([^()\n]{2,40})\n([^()\n]{1,25})\)", r"(\1 \2)", text)
     # 2. Hyphenated reference / registration codes wrapped across newline: 2023-\n24
     text = re.sub(r"([A-Za-z0-9]-)\n([0-9A-Za-z])", r"\1\2", text)
-    # 3. Mid-word Indic syllable wrap (e.g. ಹೋ\nಬಳಿ -> ಹೋಬಳಿ)
-    text = re.sub(r"([\u0C80-\u0CFF\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0D00-\u0D7F]{1,2})\n(ಬಳಿ|ಗಳು|ಕ್ಕೆ|ನಲ್ಲಿ|ಯಲ್ಲಿ|ದಕ್ಷಿಣ|ಉತ್ತರ|ಪೂರ್ವ|ಪಶ್ಚಿಮ|जिला|तहसील)", r"\1\2", text)
+    # 3. Genuine mid-word Indic syllable wraps (never consume East/West/North/South boundary words!)
+    text = re.sub(r"([\u0C80-\u0CFF]{1,2})\n(ಬಳಿ|ಷ|ಟರಿ|ಗಳು|ಯಲ್ಲಿ)(?![\u0C80-\u0CFF])", r"\1\2", text)
+    # 3b. Multi-word village/locality wrapped cleanly across newline before ಗ್ರಾಮ
+    text = re.sub(r"([\u0C80-\u0CFF]{3,22})\n(ಅಗ್ರಹಾರ|ಪುರ|ಪುರಂ|ಹಳ್ಳಿ|ನಗರ|ಪಾಳ್ಯ|ಕೊಪ್ಪಲು|ಬಡಾವಣೆ)(?=\s+ಗ್ರಾಮ)", r"\1 \2", text)
+    # 4. Broken initials + surname wrapped across newline (e.g. "ಶ್ರೀ ಕೆ. ಎಸ್.\nನಾರಾಯಣಮೂರ್ತಿ")
+    text = re.sub(
+        r"((?:ಶ್ರೀಯುತ|ಶ್ರೀಮತಿ\.?|ಶ್ರೀ\.?|Sri\.?|Shri\.?|Smt\.?|Mr\.?|Mrs\.?)\s+(?:[A-Za-z\u0C80-\u0CFF\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0D00-\u0D7F]{1,4}\.\s*)+)\n"
+        r"([A-Za-z\u0C80-\u0CFF\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F\u0D00-\u0D7F]{3,40})",
+        r"\1 \2",
+        text,
+    )
     return text
 
 
@@ -729,7 +813,23 @@ def extract_entities(pages: List[PageResult]) -> List[ExtractedEntity]:
                 start = max(0, m.start() - 20)
                 end = min(len(text), m.end() + 25)
                 snippet = re.sub(r"\s+", " ", text[start:end]).strip()
-                _append_entity(entities, seen, entity_type, m.group(1), page, snippet)
+                raw_hit = m.group(1)
+                eff_type = entity_type
+                if (
+                    entity_type == "Buyer"
+                    and re.match(r"^\s*(?:name\s+of\s+(?:the\s+)?owner|owner(?:'s)?\s+name|khatedar|ಮಾಲೀಕರ|ಖಾತೆದಾರ)", m.group(0), re.I)
+                    and any(e.page_number == page.page_number and e.entity_type == "Buyer" for e in entities)
+                    and not any(e.page_number == page.page_number and e.entity_type == "Seller" for e in entities)
+                ):
+                    eff_type = "Seller"
+                if eff_type == "Witness" and ("|" in raw_hit or re.search(r"(?i)\bwitness\s*\d+\s*[:\-]", raw_hit)):
+                    parts = re.split(r"\s*\|\s*|\s+(?=(?:witness|ಸಾಕ್ಷಿ)\s*[0-9೧-೯]+\s*[:\-])", raw_hit, flags=re.IGNORECASE)
+                    for part in parts:
+                        part = re.sub(r"^(?:witness|ಸಾಕ್ಷಿ)\s*[0-9೧-೯]+\s*[:\-]\s*", "", part, flags=re.IGNORECASE).strip()
+                        if part:
+                            _append_entity(entities, seen, eff_type, part, page, snippet)
+                else:
+                    _append_entity(entities, seen, eff_type, raw_hit, page, snippet)
 
         # 2. Natural legal prose party recitals (EN + KN + HI + TA + TE + ML)
         _OPPOSITE_SELLER_RE = re.compile(r"(?i)(?:ಖರೀದಿದಾರ|ಕ್ರಯದಾರ|ಬರೆಸಿಕೊಂಡ|purchaser|\bbuyer\b|(?<![\u0900-\u097F])क्रेता|खरीदार|வாங்குபவர்|எழுதிவாங்குபவர்|కొనుగోలుదారు|വാങ്ങുന്നയാൾ|എഴുതിവാങ്ങുന്നയാൾ)")
@@ -758,7 +858,13 @@ def extract_entities(pages: List[PageResult]) -> List[ExtractedEntity]:
         for wm in WITNESS_BLOCK_RE.finditer(text):
             block = wm.group(1)
             for line in block.splitlines():
-                line_clean = re.sub(r"^\s*[0-9೧-೯०-९௦-௯౦-౯൦-൯]+(?:[\.\)]\s*|\s+)", "", line).strip()
+                raw_ln = line.strip()
+                if not raw_ln:
+                    continue
+                # Stop if block runs into an English ALL-CAPS section header (e.g. "ROOT OF TITLE & REVENUE VERIFICATION RECITALS")
+                if raw_ln == raw_ln.upper() and len(raw_ln) >= 8 and any("A" <= ch <= "Z" for ch in raw_ln) and not any("a" <= ch <= "z" for ch in raw_ln):
+                    break
+                line_clean = re.sub(r"^\s*[0-9೧-೯०-९௦-௯౦-౯൦-൯]+(?:[\.\)]\s*|\s+)", "", raw_ln).strip()
                 line_clean = re.sub(
                     r"^(?:witness|ಸಾಕ್ಷಿ(?:ದಾರರು)?|गवाह|साक्षी|சாட்சி|సాక్షి|സാക്ഷി)(?:\s*[0-9೧-೯०-९௦-௯౦-౯൦-൯]+)?\s*[:\-]+\s*",
                     "",
@@ -807,7 +913,7 @@ def extract_entities(pages: List[PageResult]) -> List[ExtractedEntity]:
                     re.sub(r"\s+", " ", bm.group(0)).strip(),
                 )
 
-        # 6. Multi-column / prose Village, Hobli, Taluk, District
+        # 6. Multi-column / prose Village, Hobli, Taluk, District + Indian suffix revenue labels
         for vm in VILLAGE_PROSE_RE.finditer(text):
             v_val = re.sub(r"\s+", " ", vm.group(1)).strip()
             t_val = re.sub(r"\s+", " ", vm.group(3)).strip()
@@ -818,5 +924,25 @@ def extract_entities(pages: List[PageResult]) -> List[ExtractedEntity]:
                 _append_entity(entities, seen, "Taluk", f"{t_val} Taluk", page, vm.group(0)[:100])
             if d_val:
                 _append_entity(entities, seen, "District", f"{d_val} District", page, vm.group(0)[:100])
+
+        # 6b. Kannada/Indic suffix-first District, Taluk, Village, Sub-Registrar Office
+        _KN_LOC_PATS = (
+            ("District", re.compile(r"([\u0C80-\u0CFF][A-Za-z\u0C80-\u0CFF. \t]{2,34}?)[ \t]+ಜಿಲ್ಲೆ(?=[ \t\n,;]|$)")),
+            ("Taluk", re.compile(r"([\u0C80-\u0CFF][A-Za-z\u0C80-\u0CFF. \t]{2,34}?)[ \t]+(?:ತಾಲ್ಲೂಕು|ತಾಲೂಕು)(?=[ \t\n,;]|$)")),
+            ("Village", re.compile(r"([\u0C80-\u0CFF][A-Za-z\u0C80-\u0CFF. \t]{2,40}?)[ \t]+ಗ್ರಾಮ(?=[ \t\n,;]|ದ\b|$)")),
+            ("Sub-registrar office", re.compile(r"([\u0C80-\u0CFF][A-Za-z\u0C80-\u0CFF. \t]{2,34}?)[ \t]+ಉಪ[\- \t]?ನೋಂದಣಾಧಿಕಾರಿಗಳ(?:\s+(?:ಕಛೇರಿ|ಕಚೇರಿ|ವ್ಯಾಪ್ತಿ))?")),
+        )
+        for loc_role, loc_pat in _KN_LOC_PATS:
+            if any(e.entity_type == loc_role for e in entities):
+                continue
+            for lm in loc_pat.finditer(text):
+                cand = re.sub(r"\s+", " ", lm.group(1)).strip(" ,.-")
+                # Trim leading prose prepositions/conjunctions (e.g. "ಷೆಡ್ಯೂಲ್‌ನಲ್ಲಿ ವಿವರಿಸಿರುವ ಬೆಂಗಳೂರು ನಗರ")
+                cand = re.split(r"[,;]", cand)[-1].strip()
+                cand = re.split(r"(?:ವಿವರಿಸಿರುವ|ಒಳಪಡುವ|ಸೇರಿದ|ಮೇಲ್ಕಂಡ)\s+", cand)[-1].strip()
+                cand = re.sub(r"^(?:ಮತ್ತು|ಹಾಗೂ|ರಂದು|ಆದ|ಈ|ಕೆಳಕಂಡ|ಸದರಿ)\s+", "", cand).strip()
+                if 2 <= len(cand) <= 45 and not any(b in cand for b in ("ಹೋಬಳಿ", "ವಿಷಯ", "ಪತ್ರ", "ಸಂಬಂಧಿಸಿದ")):
+                    _append_entity(entities, seen, loc_role, cand, page, lm.group(0)[:100])
+                    break
 
     return entities

@@ -7,6 +7,7 @@ from collections import defaultdict
 from typing import Any, Dict, List, Set
 
 from database.models import DocumentAnalysisResult, SessionVerificationResult
+from utils.text_utils import detect_present_categories
 from validation.chronology_builder import build_chronology
 
 _EXTENT_SQFT_RE = re.compile(r"(\d[\d,]*\.?\d*)\s*(?:sq\.?\s*ft|sqft|square\s*feet)", re.IGNORECASE)
@@ -84,22 +85,38 @@ def run_temporal_and_contradiction_analysis(
             sha_seen[sha] = doc.filename
 
     # 3. Seller / Buyer party continuity & conflicting ownership claims across active/current deeds
-    # Exclude prior root Mother Deeds from current-seller conflict comparisons (historical grantor != current seller)
-    sellers_by_doc: List[tuple[str, str, int]] = []
-    buyers_by_doc: Set[str] = set()
-    prev_owners_by_doc: Set[str] = set()
+    # Exclude prior root Mother Deeds & historical chain grantors inside Encumbrance Certificates (historical grantor != current seller)
+    prior_root_grantors: Set[str] = set()
     for doc in docs:
-        is_prior_root = "mother" in doc.selected_category.lower()
+        cat_l = doc.selected_category.lower()
+        is_root = "mother" in cat_l
         for ent in doc.entities:
             val = (ent.corrected_value or ent.original_value or "").strip()
             if not val:
                 continue
+            if ent.entity_type == "Previous owner" or (ent.entity_type == "Seller" and is_root):
+                prior_root_grantors.add(_norm_name(val))
+
+    sellers_by_doc: List[tuple[str, str, int]] = []
+    buyers_by_doc: Set[str] = set()
+    prev_owners_by_doc: Set[str] = set(prior_root_grantors)
+    for doc in docs:
+        cat_l = doc.selected_category.lower()
+        is_prior_root = "mother" in cat_l
+        is_registry_history = any(k in cat_l for k in ("encumbrance", "form 15", "form 16"))
+        for ent in doc.entities:
+            val = (ent.corrected_value or ent.original_value or "").strip()
+            if not val:
+                continue
+            nv = _norm_name(val)
             if ent.entity_type == "Seller" and not is_prior_root:
+                if is_registry_history and nv in prior_root_grantors:
+                    continue
                 sellers_by_doc.append((doc.filename, val, ent.page_number))
             elif ent.entity_type == "Buyer":
-                buyers_by_doc.add(_norm_name(val))
+                buyers_by_doc.add(nv)
             elif ent.entity_type == "Previous owner":
-                prev_owners_by_doc.add(_norm_name(val))
+                prev_owners_by_doc.add(nv)
 
     distinct_sellers = {_norm_name(v): (fn, v, pg) for fn, v, pg in sellers_by_doc if _norm_name(v)}
     if len(distinct_sellers) > 1 and any(
@@ -140,7 +157,7 @@ def run_temporal_and_contradiction_analysis(
                 )
 
     # 4. Missing link transaction check (Seller present without Mother Deed / prior link deed when span < 30y)
-    cats = {d.selected_category.lower() for d in docs}
+    cats = detect_present_categories(docs)
     has_mother = any("mother" in c or "gift" in c or "partition" in c for c in cats)
     if len(docs) >= 1 and any("sale" in c for c in cats) and not has_mother:
         anomalies.append(
@@ -158,8 +175,16 @@ def run_temporal_and_contradiction_analysis(
     doc_surveys: Dict[str, Set[str]] = defaultdict(set)
     for doc in docs:
         for sy in doc.survey_numbers:
-            # Exclude adjacent four-side neighbour boundaries where labeled
-            if not any(b in (sy.context_snippet or "").lower() for b in ("north:", "south:", "east:", "west:")):
+            # Exclude adjacent four-side neighbour boundaries where labeled (EN / KN / HI)
+            ctx_l = (sy.context_snippet or "").lower()
+            if not any(
+                b in ctx_l
+                for b in (
+                    "north:", "south:", "east:", "west:",
+                    "(north)", "(south)", "(east)", "(west)",
+                    "ಪೂರ್ವಕ್ಕೆ", "ಪಶ್ಚಿಮಕ್ಕೆ", "ಉತ್ತರಕ್ಕೆ", "ದಕ್ಷಿಣಕ್ಕೆ", "ಚಕ್ಕುಬಂದಿ",
+                )
+            ):
                 doc_surveys[doc.filename].add(sy.normalized_number.upper())
     all_main_surveys = set().union(*doc_surveys.values()) if doc_surveys else set()
     if len(doc_surveys) >= 2 and len(all_main_surveys) > 1:
@@ -217,7 +242,12 @@ def run_temporal_and_contradiction_analysis(
             # Check explicit unreleased/active mortgage words vs nil encumbrance
             full_low = " ".join((p.raw_text or "").lower() for p in doc.pages)
             explicit_unreleased = any(
-                k in full_low for k in ("unreleased mortgage", "equitable mortgage", "active mortgage", "charge in favour", "no reconveyance")
+                k in full_low
+                for k in (
+                    "unreleased mortgage", "equitable mortgage", "active mortgage", "active charge",
+                    "subsisting", "charge in favour", "no reconveyance", "no release deed",
+                    "not released", "unreleased_flag", "ಅಡಮಾನ ಬಾಕಿ",
+                )
             )
             if (not has_release_doc and not has_rel_text) or explicit_unreleased:
                 anomalies.append(

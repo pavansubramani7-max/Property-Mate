@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, Download, FileText, MapPin, Printer, Search, ShieldAlert } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, FileText, Printer, Search, ShieldAlert } from "lucide-react";
 import type { InvestigationRecord } from "@/lib/types";
 import { downloadInvestigationExport } from "@/lib/api";
-import PropertyGeoMap from "./PropertyGeoMap";
 
 function formatColLabel(raw: string): string {
   const custom: Record<string, string> = {
@@ -71,6 +70,7 @@ export default function DossierViewer({
   const dossier = investigation.dossier;
   const [selectedSection, setSelectedSection] = useState<number>(1);
   const [query, setQuery] = useState("");
+  const [showInfoRisks, setShowInfoRisks] = useState(false);
   const [exportErr, setExportErr] = useState("");
 
   const sections = useMemo(() => {
@@ -107,45 +107,50 @@ export default function DossierViewer({
     }
   }
 
+  const ex = dossier.executive_summary;
+  const sec1Rows = (sections.find((s) => s.section_number === 1)?.table_rows || []) as Array<Record<string, unknown>>;
+  const sec1Field = (needle: string): string => {
+    const hit = sec1Rows.find((r) => String(r["Key Field"] || "").toLowerCase().includes(needle.toLowerCase()));
+    return hit ? String(hit["Value"] || "") : "";
+  };
+  const buyerSnap = ex?.current_buyer || ex?.owners_buyers || sec1Field("Buyers") || "Not stated in supplied records";
+  const sellerSnap = ex?.current_seller || ex?.sellers_previous || sec1Field("Sellers") || "Not stated in supplied records";
+  const surveySnap = ex?.property_identity || sec1Field("Survey") || "Not stated";
+  const extentSnap = ex?.property_extent || "Not stated";
+  const valueSnap = ex?.consideration_amount || sec1Field("Consideration") || "Not stated";
+
+  const sc = dossier.statutory_costs;
+  const tl = dossier.timeline_forensics;
+
   return (
-    <div className="rounded-2xl border-2 border-slate-300 bg-white p-5 sm:p-6 shadow-sm space-y-6 report-sheet text-black">
-      {/* Header & Exports */}
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b-2 border-slate-300 pb-4">
+    <div className="rounded-2xl border border-[#C9E0DC] bg-white p-6 sm:p-8 shadow-sm space-y-6 report-sheet text-[#16302E]">
+      {/* Clean Header */}
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#C9E0DC] pb-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-amber-900">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#B8DBD6] bg-[#E2F1EF] px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[#0F5B57]">
             <FileText className="h-4 w-4" />
             10-Section Property Intelligence Report · {dossier.investigation_id}
           </div>
-          <h2 className="mt-1 text-2xl font-bold text-black serif-heading">
+          <h2 className="mt-2 text-2xl font-semibold text-[#0F5B57] serif-heading">
             {investigation.title}
           </h2>
-          <p className="mt-1 text-sm font-semibold text-black">
-            Property Classification: <strong className="font-bold">{dossier.property_classification}</strong> · Regime:{" "}
-            <strong className="font-bold">{dossier.state_regime}</strong>
+          <p className="mt-1.5 text-base font-normal text-[#415B58]">
+            Property Classification: <strong className="font-semibold text-[#16302E]">{dossier.property_classification}</strong> · Regime:{" "}
+            <strong className="font-semibold text-[#16302E]">{dossier.state_regime}</strong>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 no-print">
-          {(["pdf", "xlsx", "html", "json", "csv"] as const).map((fmt) => (
-            <button
-              key={fmt}
-              onClick={() => handleExport(fmt)}
-              className="inline-flex items-center gap-1.5 rounded-lg border-2 border-slate-400 bg-slate-100 px-3 py-1.5 text-xs font-bold uppercase text-black hover:border-amber-700 hover:bg-amber-50 transition"
-            >
-              <Download className="h-3.5 w-3.5 text-amber-800" />
-              {fmt}
-            </button>
-          ))}
+        <div className="flex items-center gap-2 no-print">
           <button
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg border-2 border-slate-400 bg-white px-3 py-1.5 text-xs font-bold text-black hover:bg-slate-100"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#C9E0DC] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F5B57] hover:bg-[#F6FAF9]"
           >
             <Printer className="h-3.5 w-3.5" /> Print
           </button>
           {onClose && (
             <button
               onClick={onClose}
-              className="rounded-lg border border-slate-300 bg-slate-100 px-3 py-1.5 text-xs font-bold text-black hover:bg-slate-200"
+              className="rounded-xl border border-[#C9E0DC] bg-[#E2F1EF] px-3.5 py-2 text-xs font-semibold text-[#0F5B57] hover:bg-[#D1EAE5]"
             >
               Close
             </button>
@@ -154,57 +159,82 @@ export default function DossierViewer({
       </div>
 
       {exportErr && (
-        <div className="rounded-lg border-2 border-red-500 bg-red-50 px-3 py-2 text-sm font-bold text-red-900">
+        <div className="rounded-xl border border-red-400 bg-red-50 px-4 py-3 text-base font-medium text-red-900">
           {exportErr}
         </div>
       )}
 
-      {/* Executive Purchase Suitability Banner */}
+      {/* Title Verification Status & Closing Clearance Banner */}
       {suit && (
-        <div className={`rounded-xl border-2 p-5 grid gap-5 md:grid-cols-[1.5fr_1fr] items-center ${recBadge}`}>
+        <div className={`rounded-2xl border p-6 grid gap-5 md:grid-cols-[1.5fr_1fr] items-center shadow-sm ${recBadge}`}>
           <div>
-            <div className="text-xs font-bold uppercase tracking-widest text-black">
-              Purchase Suitability Decision Intelligence
+            <div className="text-xs font-semibold uppercase tracking-widest text-[#415B58]">
+              Title &amp; Documentary Verification Status
             </div>
-            <div className="mt-1 text-2xl font-bold text-black serif-heading">
-              {suit.recommendation} · {suit.suitability_score}/100
+            <div className="mt-1 text-2xl font-semibold text-[#16302E] serif-heading">
+              {suit.recommendation}
             </div>
-            <p className="mt-2 text-sm font-semibold leading-relaxed text-black">
+            <p className="mt-2 text-base font-normal leading-relaxed text-[#16302E]">
               {suit.score_calculation_explanation}
             </p>
-            <div className="mt-3 flex flex-wrap gap-4 text-xs font-bold text-black">
-              <span>Evidence Coverage: {suit.evidence_coverage_pct}%</span>
-              <span>Critical Blockers: {suit.critical_alerts_count}</span>
-              <span>Missing Documents: {suit.missing_document_count}</span>
+            <div className="mt-4 flex flex-wrap gap-2.5 text-sm font-medium text-[#0F5B57]">
+              <span className="rounded-full bg-[#E2F1EF] border border-[#B8DBD6] px-3 py-1">Blockers: {suit.critical_alerts_count}</span>
+              <span className="rounded-full bg-[#E2F1EF] border border-[#B8DBD6] px-3 py-1">Errors Flagged: {dossier.all_findings?.length || 0}</span>
+              <span className="rounded-full bg-[#E2F1EF] border border-[#B8DBD6] px-3 py-1">Pending Docs: {suit.missing_document_count}</span>
+              {tl?.span_summary && (
+                <span className="rounded-full bg-[#E2F1EF] border border-[#B8DBD6] px-3 py-1">{tl.span_summary}</span>
+              )}
             </div>
           </div>
 
-          <div className="rounded-lg border-2 border-slate-400 bg-white p-3.5 space-y-2 text-xs font-semibold text-black">
-            <div className="font-bold uppercase tracking-wider text-black mb-1 border-b border-slate-300 pb-1">
-              7-Pillar Weighted Score Breakdown (Total 100)
+          <div className="rounded-xl border border-[#C9E0DC] bg-white p-4 space-y-2 text-sm font-normal text-[#16302E] shadow-sm">
+            <div className="font-semibold uppercase tracking-wider text-[#0F5B57] mb-1 border-b border-[#E2F1EF] pb-1.5">
+              Pre-Closing Priority Actions
             </div>
-            {Object.entries(suit.pillar_scores).map(([pillar, val]) => {
-              const max = suit.weights[pillar] || 20;
-              return (
-                <div key={pillar} className="space-y-0.5">
-                  <div className="flex justify-between text-black">
-                    <span className="font-bold">{pillar}</span>
-                    <strong className="font-bold">
-                      {val}/{max}
-                    </strong>
-                  </div>
-                  <div className="h-2 w-full rounded-full bg-slate-200 overflow-hidden border border-slate-300">
-                    <div
-                      className="h-full rounded-full bg-amber-700"
-                      style={{ width: `${Math.min(100, Math.round((val / max) * 100))}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
+            {suit.critical_overrides.length > 0 ? (
+              <ul className="list-disc pl-5 space-y-1.5 text-red-900 font-medium">
+                {suit.critical_overrides.slice(0, 3).map((ov, i) => (
+                  <li key={i}>{ov.reason}</li>
+                ))}
+              </ul>
+            ) : (
+              <ul className="list-disc pl-5 space-y-1.5 text-[#16302E] font-normal">
+                {suit.conditions_before_token.slice(0, 2).map((c, i) => (
+                  <li key={i}>{c}</li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       )}
+
+      {/* 4-Card High-Visibility Buyer / Seller / Property Snapshot Strip (Coastal Teal Mint Theme) */}
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl border border-[#C9E0DC] border-t-4 border-t-[#0F5B57] bg-gradient-to-b from-[#E2F1EF]/70 to-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[#0F5B57]">Buyer / Purchaser</div>
+          <div className="mt-1.5 text-lg font-semibold text-[#16302E] break-words">{buyerSnap}</div>
+          <div className="mt-1 text-xs font-normal text-[#415B58]">Current transferee / owner on record</div>
+        </div>
+        <div className="rounded-xl border border-[#C9E0DC] border-t-4 border-t-[#0F766E] bg-gradient-to-b from-[#E2F1EF]/55 to-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[#0F5B57]">Seller / Vendor</div>
+          <div className="mt-1.5 text-lg font-semibold text-[#16302E] break-words">{sellerSnap}</div>
+          <div className="mt-1 text-xs font-normal text-[#415B58]">{ex?.sellers_previous && ex.sellers_previous !== sellerSnap ? ex.sellers_previous : "Transferor / predecessor chain"}</div>
+        </div>
+        <div className="rounded-xl border border-[#C9E0DC] border-t-4 border-t-[#0D9488] bg-gradient-to-b from-[#E2F1EF]/45 to-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[#0F5B57]">Survey &amp; Property ID</div>
+          <div className="mt-1.5 text-lg font-semibold text-[#16302E] break-words">{surveySnap}</div>
+          <div className="mt-1 text-xs font-normal text-[#415B58]">Extent: {extentSnap}</div>
+        </div>
+        <div className="rounded-xl border border-[#C9E0DC] border-t-4 border-t-[#14B8A6] bg-gradient-to-b from-[#E2F1EF]/35 to-white p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[#0F5B57]">Consideration &amp; Closing Govt</div>
+          <div className="mt-1.5 text-lg font-semibold text-[#16302E] break-words">{valueSnap}</div>
+          <div className="mt-1 text-xs font-normal text-[#415B58]">
+            {sc && (sc.estimated_total_govt_outflow_inr || 0) > 0
+              ? `Est. Stamp+Reg: Rs. ${Number(sc.estimated_total_govt_outflow_inr).toLocaleString()}${sc.tds_applicable ? " · 1% TDS" : ""}`
+              : `${dossier.all_findings?.length || 0} Flag(s) · ${dossier.missing_records?.length || 0} Pending`}
+          </div>
+        </div>
+      </div>
 
       {/* Honest Disclaimer */}
       <div className="flex items-start gap-2.5 rounded-xl border-2 border-slate-300 bg-slate-50 p-3.5 text-sm font-semibold text-black">
@@ -212,7 +242,7 @@ export default function DossierViewer({
         <div>
           <strong className="font-bold">Documentary Outcome:</strong> {dossier.dossier_outcome}{" "}
           <span className="font-medium text-black">
-            (Analyzes submitted evidence and reference GIS screening; not a government title certificate or substitute for a qualified property advocate.)
+            (Analyzes submitted evidence only; not a government title certificate or substitute for a qualified property advocate.)
           </span>
         </div>
       </div>
@@ -230,7 +260,7 @@ export default function DossierViewer({
             />
           </div>
 
-          <nav className="space-y-1.5">
+          <nav className="space-y-2">
             {sections.map((sec) => {
               const isSelected = activeSec?.section_number === sec.section_number;
               const hasWarn = sec.warnings.length > 0;
@@ -238,23 +268,23 @@ export default function DossierViewer({
                 <button
                   key={sec.code}
                   onClick={() => setSelectedSection(sec.section_number)}
-                  className={`w-full text-left rounded-lg px-3 py-2.5 text-xs transition border-2 ${
+                  className={`w-full text-left rounded-xl px-3.5 py-3 text-sm transition border ${
                     isSelected
-                      ? "border-amber-700 bg-amber-50 text-black font-bold shadow-sm"
-                      : "border-slate-300 bg-slate-50 text-black font-semibold hover:bg-slate-100"
+                      ? "border-[#0F5B57] bg-[#E2F1EF] text-[#0F5B57] font-semibold shadow-sm"
+                      : "border-[#C9E0DC] bg-[#F6FAF9] text-[#16302E] font-medium hover:border-[#0F766E] hover:bg-white"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-[#0F5B57]">
                       {sec.code}
                     </span>
                     {hasWarn ? (
-                      <AlertTriangle className="h-3.5 w-3.5 text-red-700 shrink-0" />
+                      <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
                     ) : (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700 shrink-0" />
+                      <CheckCircle2 className="h-4 w-4 text-[#0F766E] shrink-0" />
                     )}
                   </div>
-                  <div className="mt-0.5 line-clamp-2 text-[13px] font-bold text-black">
+                  <div className="mt-1 line-clamp-2 text-[15px] font-semibold text-[#16302E]">
                     {sec.title.replace(/^SECTION\s+\d+\s+—\s+/i, "")}
                   </div>
                 </button>
@@ -266,24 +296,46 @@ export default function DossierViewer({
         {/* Active Section Body */}
         <main className="space-y-5 min-w-0">
           {activeSec && (
-            <div className="rounded-xl border-2 border-slate-300 bg-white p-5 space-y-4">
-              <div className="border-b-2 border-slate-300 pb-3">
-                <h3 className="text-xl font-bold text-black serif-heading">
-                  {activeSec.title}
+            <div className="rounded-2xl border border-[#C9E0DC] bg-white p-6 space-y-5 shadow-sm">
+              <div className="border-b border-[#E2F1EF] pb-4">
+                <span className="inline-block rounded-full border border-[#B8DBD6] bg-[#E2F1EF] px-3 py-0.5 text-xs font-semibold uppercase tracking-wider text-[#0F5B57] mb-2">
+                  {activeSec.code}
+                </span>
+                <h3 className="text-xl font-semibold text-[#0F5B57] serif-heading">
+                  {activeSec.title.replace(/^SECTION\s+\d+\s+—\s+/i, "")}
                 </h3>
-                <p className="mt-2 text-[15px] font-medium text-black leading-relaxed">
+                <div className="mt-3 rounded-xl border-l-4 border-l-[#0F5B57] bg-[#F6FAF9] p-4 text-base font-normal text-[#16302E] leading-relaxed">
                   {renderBoldText(activeSec.summary)}
-                </p>
+                </div>
               </div>
 
+              {activeSec.section_number === 3 && tl?.chain_svg && (
+                <div className="overflow-x-auto" dangerouslySetInnerHTML={{ __html: tl.chain_svg }} />
+              )}
+
+              {activeSec.section_number === 6 && tl?.milestones && tl.milestones.length > 0 && (
+                <div className="space-y-2.5 border-l-2 border-[#B8DBD6] pl-4">
+                  {tl.milestones.slice(0, 8).map((m) => (
+                    <div key={m.step} className="rounded-xl border border-[#C9E0DC] bg-[#F6FAF9] px-4 py-3 text-sm">
+                      <div className="flex flex-wrap justify-between gap-2 mb-1">
+                        <span className="rounded-full bg-[#E2F1EF] px-2.5 py-0.5 text-xs font-semibold text-[#0F5B57]">{m.date}</span>
+                        <span className="text-xs font-medium text-[#415B58]">{m.gap_label} · {m.document} (p.{m.page})</span>
+                      </div>
+                      <div className="font-semibold text-[#16302E]">{m.event_type}</div>
+                      <div className="text-xs text-[#415B58] mt-0.5">Parties: {m.parties}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {activeSec.warnings.length > 0 && (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   {activeSec.warnings.map((w, idx) => (
                     <div
                       key={idx}
-                      className="flex items-start gap-2 rounded-lg border-2 border-red-400 bg-red-50 px-3.5 py-2.5 text-sm font-bold text-red-950"
+                      className="flex items-start gap-2.5 rounded-xl border border-red-300 bg-red-50 px-4 py-3 text-base font-medium text-red-950"
                     >
-                      <AlertTriangle className="h-4 w-4 shrink-0 text-red-800 mt-0.5" />
+                      <AlertTriangle className="h-5 w-5 shrink-0 text-red-700 mt-0.5" />
                       <span>{renderBoldText(w)}</span>
                     </div>
                   ))}
@@ -291,23 +343,103 @@ export default function DossierViewer({
               )}
 
               {activeSec.key_points.length > 0 && (
-                <ul className="list-disc pl-5 space-y-1.5 text-[14px] font-semibold text-black">
+                <div className="grid gap-3 sm:grid-cols-2">
                   {activeSec.key_points.map((kp, i) => (
-                    <li key={i}>{renderBoldText(kp)}</li>
+                    <div key={i} className="rounded-xl border border-[#C9E0DC] bg-[#F6FAF9] px-4 py-3 text-[15.5px] font-normal text-[#16302E] leading-relaxed">
+                      {renderBoldText(kp)}
+                    </div>
                   ))}
-                </ul>
+                </div>
               )}
 
-              {/* Embedded Interactive Geographical Property Map in Section 06 */}
-              {activeSec.section_number === 6 && dossier.geospatial && (
-                <PropertyGeoMap geospatial={dossier.geospatial} title={investigation.title} />
+              {/* Full-Document Errors, Contradictions & Risk Flags Panel */}
+              {(activeSec.section_number === 1 || activeSec.section_number === 2 || activeSec.section_number === 9) &&
+                (dossier.all_findings?.length || 0) > 0 && (
+                <div className="rounded-xl border-2 border-red-400 bg-red-50/40 p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-red-900">
+                      Detected Document Errors, Contradictions &amp; Review Flags ({dossier.all_findings?.length || 0})
+                    </span>
+                  </div>
+                  <div className="sheet-scroll-box">
+                    <table className="min-w-full text-left text-xs">
+                      <thead>
+                        <tr>
+                          <th className="px-3 py-2 font-bold text-black">Document</th>
+                          <th className="px-3 py-2 font-bold text-black">Page</th>
+                          <th className="px-3 py-2 font-bold text-black">Category</th>
+                          <th className="px-3 py-2 font-bold text-black">Severity</th>
+                          <th className="px-3 py-2 font-bold text-black">Extracted</th>
+                          <th className="px-3 py-2 font-bold text-black">Explanation</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {dossier.all_findings!.map((errItem, eIdx) => {
+                          const sevRaw = String(errItem.Severity || errItem.Classification || "review").toUpperCase();
+                          const isHigh = sevRaw.includes("ERROR") || sevRaw.includes("CRITICAL");
+                          return (
+                            <tr key={errItem["Finding ID"] || eIdx}>
+                              <td className="px-3 py-2 font-bold text-black">{errItem.Document}</td>
+                              <td className="px-3 py-2 font-semibold text-black">{String(errItem.Page)}</td>
+                              <td className="px-3 py-2 font-semibold text-black">{errItem.Field}</td>
+                              <td className="px-3 py-2">
+                                <span
+                                  className={`inline-block rounded border px-2 py-0.5 text-[11px] font-bold ${
+                                    isHigh
+                                      ? "border-red-700 bg-red-100 text-red-950"
+                                      : "border-amber-700 bg-amber-100 text-black"
+                                  }`}
+                                >
+                                  {errItem.Classification || sevRaw}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2 font-mono text-black">{errItem.Extracted}</td>
+                              <td className="px-3 py-2 font-medium text-black">{errItem.Explanation}</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               )}
 
-              {activeSec.table_rows.length > 0 && (
+              {activeSec.section_number === 9 && (
+                <div className="flex items-center justify-between text-xs font-semibold text-slate-700">
+                  <span>
+                    Showing{" "}
+                    {showInfoRisks
+                      ? "all 12 risk categories"
+                      : "actionable risks (hiding unassessed Informational filler)"}
+                  </span>
+                  <button
+                    onClick={() => setShowInfoRisks((v) => !v)}
+                    className="rounded border border-slate-300 bg-slate-50 px-2.5 py-1 font-bold text-black hover:bg-slate-100"
+                  >
+                    {showInfoRisks ? "Hide Informational" : "Show All 12"}
+                  </button>
+                </div>
+              )}
+
+              {activeSec.table_rows.length > 0 && (() => {
+                const visibleRows =
+                  activeSec.section_number === 9 && !showInfoRisks
+                    ? activeSec.table_rows.filter(
+                        (r) => String(r.severity || "").toUpperCase() !== "INFORMATIONAL"
+                      )
+                    : activeSec.table_rows;
+                if (!visibleRows.length) {
+                  return (
+                    <div className="rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-950">
+                      Zero critical, high, or moderate risks flagged in Section 09.
+                    </div>
+                  );
+                }
+                return (
                 <div>
                   <div className="mb-1.5 flex items-center justify-between text-xs font-bold text-black">
                     <span>
-                      Structured Register Sheet ({activeSec.table_rows.length} row{activeSec.table_rows.length === 1 ? "" : "s"} · Scroll horizontally &amp; vertically)
+                      Structured Register Sheet ({visibleRows.length} row{visibleRows.length === 1 ? "" : "s"} · Scroll horizontally &amp; vertically)
                     </span>
                     <button
                       onClick={() => handleExport("xlsx")}
@@ -320,7 +452,7 @@ export default function DossierViewer({
                     <table className="text-left text-[13.5px]">
                       <thead>
                         <tr>
-                          {Object.keys(activeSec.table_rows[0]).map((col) => (
+                          {Object.keys(visibleRows[0]).map((col) => (
                             <th key={col} className="px-3.5 py-2.5 min-w-[145px] whitespace-nowrap">
                               {formatColLabel(col)}
                             </th>
@@ -328,7 +460,7 @@ export default function DossierViewer({
                         </tr>
                       </thead>
                       <tbody>
-                        {activeSec.table_rows.slice(0, 60).map((row, rIdx) => (
+                        {visibleRows.slice(0, 60).map((row, rIdx) => (
                           <tr key={rIdx} className={rIdx % 2 === 0 ? "bg-white hover:bg-amber-50/40" : "bg-slate-50 hover:bg-amber-50/40"}>
                             {Object.values(row).map((val, cIdx) => {
                               const rawTxt = String(val ?? "-");
@@ -350,28 +482,8 @@ export default function DossierViewer({
                     </table>
                   </div>
                 </div>
-              )}
-            </div>
-          )}
-
-          {/* Always-Accessible Geospatial Quick Bar & Source Citations below */}
-          {activeSec?.section_number !== 6 && dossier.geospatial && (
-            <div className="rounded-xl border-2 border-slate-300 bg-slate-50 p-4 flex flex-wrap items-center justify-between gap-3 text-sm font-semibold text-black">
-              <div className="flex items-center gap-2 text-black">
-                <MapPin className="h-4 w-4 text-amber-800" />
-                <span>
-                  <strong className="font-bold">Property Coordinates:</strong>{" "}
-                  {dossier.geospatial.coordinates.found
-                    ? `${dossier.geospatial.coordinates.lat}, ${dossier.geospatial.coordinates.lon} (${dossier.geospatial.coordinates.validation_status})`
-                    : dossier.geospatial.coordinates.validation_status}
-                </span>
-              </div>
-              <button
-                onClick={() => setSelectedSection(6)}
-                className="font-bold text-amber-900 hover:underline"
-              >
-                Inspect Section 06 Map &amp; Distances →
-              </button>
+                );
+              })()}
             </div>
           )}
 
@@ -398,6 +510,29 @@ export default function DossierViewer({
             </details>
           )}
         </main>
+      </div>
+
+      {/* Bottom-Only Download Bar (Coastal Teal Mint Theme) */}
+      <div className="rounded-2xl border border-[#C9E0DC] bg-[#F6FAF9] p-4 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div className="text-sm font-semibold text-[#0F5B57]">
+          Download Complete 10-Section Report &amp; Evidence Bundle
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {(["pdf", "xlsx", "html", "json", "csv"] as const).map((fmt) => (
+            <button
+              key={fmt}
+              onClick={() => handleExport(fmt)}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-semibold uppercase transition ${
+                fmt === "pdf"
+                  ? "border-[#0F5B57] bg-[#0F5B57] text-white hover:bg-[#0B4643] shadow-sm"
+                  : "border-[#C9E0DC] bg-white text-[#16302E] hover:border-[#0F5B57] hover:bg-[#E2F1EF]"
+              }`}
+            >
+              <Download className={`h-3.5 w-3.5 ${fmt === "pdf" ? "text-white" : "text-[#0F5B57]"}`} />
+              {fmt}
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );

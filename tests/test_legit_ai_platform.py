@@ -122,7 +122,7 @@ def test_legit_ai_auth_tenant_isolation_upload_security_and_dossier() -> None:
     assert len(g_res["citations"]) >= 1
     assert g_res["calibrated_confidence"] > 0.7
     assert "suitability_breakdown" in g_res["visual_payload"]
-    assert "geospatial_map" in g_res["visual_payload"]
+    assert "geospatial_map" not in g_res["visual_payload"]
 
     # 6. SSE stream endpoint returns progressive tokens + complete payload
     sse = client.post(
@@ -155,14 +155,13 @@ def test_legit_ai_auth_tenant_isolation_upload_security_and_dossier() -> None:
     assert client.post("/api/v1/auth/logout", headers=a_hdrs).status_code == 200
 
 
-def test_part14_master_platform_gates_geospatial_suitability_and_synthetic_cases() -> None:
-    """Comprehensive Part 14 quality gates: 10 sections, Green Meadows vs Lakeview Enclave,
-    reversed/invalid/missing coordinates, GIS offline, jobs, model registry, and cloud opt-out.
+def test_part14_master_platform_gates_suitability_errors_and_synthetic_cases() -> None:
+    """Comprehensive Part 14 quality gates: 10 sections (without geospatial), Green Meadows vs
+    Lakeview Enclave, error audit detection, jobs, model registry, and cloud opt-out.
     """
     from core.model_registry import get_model_registry_rows
     from core.privacy_manager import cleanup_session_temp_dir
     from core.workflow_manager import build_sample_sale_deed_pdf, run_verification_session
-    from geospatial.geospatial_engine import evaluate_geospatial_intelligence, extract_and_validate_coordinates
     from reporting.dossier_builder import build_10_section_investigation_report
 
     # 1. Model Registry honesty check: un-installed DL models must NOT report invented accuracy
@@ -174,36 +173,21 @@ def test_part14_master_platform_gates_geospatial_suitability_and_synthetic_cases
         assert by_id["layoutlmv3_adapter"]["runtime_status"] == "REQUIRES_EXTERNAL_WEIGHTS_AND_DEPS"
         assert by_id["layoutlmv3_adapter"]["validation_accuracy"] is None
 
-    # 2. Coordinate Validation Edge Cases: reversed lat/lon, invalid bounds, (0,0), missing, candidate unverified, GIS off
-    sid_geo = "test_part14_geo"
+    # 2. Standalone Sample Sale Deed produces clean 6-pillar dossier without geospatial keys
+    sid_sample = "test_part14_sample"
     res_s, _, _ = run_verification_session(
-        session_id=sid_geo,
+        session_id=sid_sample,
         owner_username="demo_user",
         uploaded_items=[("sample.pdf", build_sample_sale_deed_pdf(), "Sale Deed")],
         documents_related=True,
     )
     try:
-        # Reversed India coords (lon placed as lat)
-        rev = extract_and_validate_coordinates(res_s.documents, override_lat=77.6408, override_lon=12.9784)
-        assert rev["found"] is False and rev["validation_status"] == "REVERSED_COORDINATES"
-        # Invalid out-of-range
-        inv_b = extract_and_validate_coordinates(res_s.documents, override_lat=199.5, override_lon=77.6)
-        assert inv_b["found"] is False and inv_b["validation_status"] == "INVALID_COORDINATES"
-        # Invalid zero
-        zero_b = extract_and_validate_coordinates(res_s.documents, override_lat=0.0, override_lon=0.0)
-        assert zero_b["found"] is False and zero_b["validation_status"] == "INVALID_COORDINATES"
-        # No coordinates found when document has no known locality centroid (Yelahanka is in sample, test clean empty list)
-        miss = extract_and_validate_coordinates([])
-        assert miss["found"] is False and miss["validation_status"] == "MISSING_COORDINATES"
-        # Candidate locality inferred -> explicitly marked UNVERIFIED
-        cand = extract_and_validate_coordinates(res_s.documents)
-        assert cand["validation_status"] == "CANDIDATE LOCATION — UNVERIFIED"
-        # GIS unavailable fallback
-        geo_off = evaluate_geospatial_intelligence(res_s, gis_available=False)
-        assert geo_off["gis_available"] is False
-        assert geo_off["geospatial_findings"][0]["verification_status"] == "GIS_UNAVAILABLE"
+        rep_s = build_10_section_investigation_report(res_s)
+        assert "geospatial" not in rep_s
+        assert len(rep_s["suitability"]["weights"]) == 6
+        assert sum(rep_s["suitability"]["weights"].values()) == 100.0
     finally:
-        cleanup_session_temp_dir(sid_geo)
+        cleanup_session_temp_dir(sid_sample)
 
     # 3. API Cases (Green Meadows Ideal vs Lakeview Enclave Defective) + Durable Job + Cloud Opt-Out
     client = TestClient(fastapi_app)
@@ -229,6 +213,7 @@ def test_part14_master_platform_gates_geospatial_suitability_and_synthetic_cases
     assert len(d_lv["sections_10"]) == 10
     assert d_lv["suitability"]["recommendation"] == "DO NOT PROCEED"
     assert d_lv["suitability"]["suitability_score"] <= 35.0
+    assert len(d_lv.get("all_findings", [])) >= 3
     anoms_lv = d_lv["temporal_analysis"]["anomaly_counts_by_type"]
     assert anoms_lv["impossible_date_sequences"] >= 1
     assert anoms_lv["conflicting_survey_numbers"] >= 1
@@ -270,8 +255,8 @@ def test_part14_master_platform_gates_geospatial_suitability_and_synthetic_cases
     assert "Local" in ask_res["processing_location"]
     assert "DO NOT PROCEED" in ask_res["markdown_answer"]
 
-    # Registry & Government Integrations Endpoints
+    # Registry check (geospatial endpoints removed cleanly)
     assert client.get("/api/v1/models/registry").status_code == 200
-    assert len(client.get("/api/v1/geospatial/integrations").json()["integrations"]) >= 5
+    assert client.get("/api/v1/geospatial/integrations").status_code == 404
 
     client.post("/api/v1/auth/logout", headers=hdrs)

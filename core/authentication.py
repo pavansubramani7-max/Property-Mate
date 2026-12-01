@@ -122,11 +122,22 @@ class AuthService:
                 return None, f"Too many failed attempts. Please wait {int(self.LOCKOUT_SECONDS)}s before retrying."
             return None, "Invalid username or password."
         if not user.is_active:
-            return None, "Account access is currently restricted. Contact an administrator."
+            return None, "Account access is pending owner approval or restricted. Contact the administrator for permission."
 
         self._failed_attempts.pop(uname_l, None)
         self._locked_until.pop(uname_l, None)
         return user, ""
+
+    def get_registration_invite_code(self) -> str:
+        code = self.repo.get_setting("registration_invite_code", "").strip()
+        if not code:
+            code = "PM-OWNER-2026"
+            self.repo.set_setting(
+                "registration_invite_code",
+                code,
+                "Owner permission code enabling immediate approval of new account requests",
+            )
+        return code
 
     def register_user(
         self,
@@ -135,6 +146,9 @@ class AuthService:
         password: str,
         role: UserRole = UserRole.CUSTOMER,
         organisation: str = "Personal",
+        *,
+        require_owner_permission: bool = False,
+        access_code: str = "",
     ) -> Tuple[Optional[UserRecord], str]:
         cfg = load_config()
         min_len = int(cfg["auth"]["min_password_length"])
@@ -147,14 +161,25 @@ class AuthService:
             return None, "Password must contain at least one uppercase letter, lowercase letter, and number."
         if self.repo.get_user_auth(uname) is not None:
             return None, "Username already exists."
+
+        is_active = True
+        status_note = ""
+        if require_owner_permission:
+            expected_code = self.get_registration_invite_code()
+            provided = (access_code or "").strip()
+            if not provided or not hmac.compare_digest(provided, expected_code):
+                is_active = False
+                status_note = "PENDING_OWNER_APPROVAL"
+
         user = self.repo.create_user(
             uname,
             full_name.strip() or uname,
             hash_password(password),
             role=role,
             organisation=organisation,
+            is_active=is_active,
         )
-        return user, ""
+        return user, status_note
 
     def reset_password_verified(self, username: str, full_name: str, new_password: str) -> Tuple[bool, str]:
         """Verify username + registered full name (rate-limited) before updating Argon2id password hash."""

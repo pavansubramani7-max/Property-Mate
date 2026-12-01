@@ -29,6 +29,14 @@ HIGHLIGHT_COLORS: Dict[str, Tuple[int, int, int]] = {
     "uncertain": (245, 158, 11),             # Amber / Yellow
 }
 
+# Canonical 4-color Synchronised Viewer semantic system
+SEMANTIC_HIGHLIGHT_COLORS: Dict[str, Tuple[int, int, int]] = {
+    "selected": (34, 197, 94),     # Green: Selected extracted information
+    "discrepancy": (239, 68, 68),  # Red: Potential discrepancy
+    "uncertain": (245, 158, 11),   # Yellow: Uncertain info requiring review
+    "context": (59, 130, 246),     # Blue: Explanatory or contextual reference
+}
+
 
 def render_annotated_page(
     image_path: Path,
@@ -42,6 +50,9 @@ def render_annotated_page(
     *,
     event_groups: Optional[Dict[str, Iterable[BoundingBox]]] = None,
     enabled_groups: Optional[Sequence[str]] = None,
+    semantic_groups: Optional[Dict[str, Iterable[BoundingBox]]] = None,
+    selected_boxes: Iterable[BoundingBox] = (),
+    selected_role: str = "selected",
 ) -> Image.Image:
     """Render colored boxes AND bold underlines on a copy of the page image.
 
@@ -53,9 +64,16 @@ def render_annotated_page(
     overlay = Image.new("RGBA", base.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(overlay, "RGBA")
 
-    def _draw_group(boxes: Iterable[BoundingBox], rgb: Tuple[int, int, int], pad: int = 4) -> None:
-        fill_rgba = (rgb[0], rgb[1], rgb[2], 42)
-        border_rgba = (rgb[0], rgb[1], rgb[2], 215)
+    def _draw_group(
+        boxes: Iterable[BoundingBox],
+        rgb: Tuple[int, int, int],
+        pad: int = 4,
+        *,
+        fill_alpha: int = 42,
+        outline_width: int = 2,
+    ) -> None:
+        fill_rgba = (rgb[0], rgb[1], rgb[2], fill_alpha)
+        border_rgba = (rgb[0], rgb[1], rgb[2], 225)
         underline_rgba = (rgb[0], rgb[1], rgb[2], 255)
         for box in boxes:
             x0 = max(0, box.x - pad)
@@ -63,7 +81,7 @@ def render_annotated_page(
             x1 = min(base.width - 1, box.x + box.width + pad)
             y1 = min(base.height - 1, box.y + box.height + pad)
             # Translucent event box
-            draw.rectangle([x0, y0, x1, y1], fill=fill_rgba, outline=border_rgba, width=2)
+            draw.rectangle([x0, y0, x1, y1], fill=fill_rgba, outline=border_rgba, width=outline_width)
             # Distinct bold colored underline bar beneath each extracted event box
             u_top = max(0, min(base.height - 4, y1 - 2))
             u_bot = min(base.height - 1, u_top + 4)
@@ -71,7 +89,13 @@ def render_annotated_page(
 
     enabled_set = set(enabled_groups) if enabled_groups is not None else None
 
-    if event_groups:
+    if semantic_groups is not None:
+        for role in ("context", "uncertain", "discrepancy", "selected"):
+            if enabled_set is not None and role not in enabled_set:
+                continue
+            boxes = semantic_groups.get(role, ())
+            _draw_group(boxes, SEMANTIC_HIGHLIGHT_COLORS.get(role, (59, 130, 246)), pad=4)
+    elif event_groups:
         # Render in deterministic layered order so critical flags & surveys remain bright on top
         layer_order = (
             "registration_location",
@@ -101,13 +125,12 @@ def render_annotated_page(
         if show_survey:
             _draw_group(survey_boxes, HIGHLIGHT_COLORS["survey"], pad=5)
 
+    active_boxes = list(selected_boxes)
     if selected_box is not None:
-        pad = 7
-        x0 = max(0, selected_box.x - pad)
-        y0 = max(0, selected_box.y - pad)
-        x1 = min(base.width - 1, selected_box.x + selected_box.width + pad)
-        y1 = min(base.height - 1, selected_box.y + selected_box.height + pad)
-        draw.rectangle([x0, y0, x1, y1], outline=(246, 231, 180, 255), width=4)
+        active_boxes.append(selected_box)
+    if active_boxes:
+        sel_rgb = SEMANTIC_HIGHLIGHT_COLORS.get(selected_role, SEMANTIC_HIGHLIGHT_COLORS["selected"])
+        _draw_group(active_boxes, sel_rgb, pad=7, fill_alpha=72, outline_width=4)
 
     combined = Image.alpha_composite(base, overlay)
     return combined.convert("RGB")

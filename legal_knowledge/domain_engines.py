@@ -66,15 +66,28 @@ def _extract_after(pattern: str, text: str) -> str:
 def analyze_mortgage_instrument(pages: List[PageResult], category: str = "") -> MortgageAnalysis:
     """Section 58 Transfer of Property Act clause-first mortgage analysis and lifecycle tracker."""
     full_text = "\n".join(p.raw_text or "" for p in pages)
-    low = full_text.lower()
+    low = re.sub(r"\s+", " ", full_text.lower())
+    # Strip negated encumbrance phrases ("free from all mortgages", Kannada "ಯಾವುದೇ ... ಅಡಮಾನ ... ಇರುವುದಿಲ್ಲ", "no/zero release or reconveyance")
+    low_eff = re.sub(
+        r"(?:free\s+from\s+all|nil|no\s+pending|without\s+any)\s+(?:bank\s+loans?|loans?|mortgages?|modt|charges?|liens?|encumbrances?)(?:\s*,\s*(?:loans?|mortgages?|modt|charges?|liens?|encumbrances?))*",
+        "",
+        low,
+    )
+    low_eff = re.sub(r"ಯಾವುದೇ[^.]{0,240}?(?:ಇರುವುದಿಲ್ಲ|ಮುಕ್ತ|ರಹಿತ)", "", low_eff)
+    low_eff = re.sub(r"ಋಣಭಾರ\s*(?:ಗಳಿಂದ\s*ಮುಕ್ತ|ರಹಿತ)", "", low_eff)
+    low_eff = re.sub(
+        r"\b(?:no|zero|nil|without(?:\s+any)?|not\s+(?:filed|executed|registered|discharged)|missing)\b[^.;]{0,95}\b(?:release(?:\s+of\s+mortgage|\s+deed)?|reconveyance(?:\s+deed)?|satisfaction\s+of\s+charge|discharge)\b",
+        "unreleased_flag",
+        low_eff,
+    )
 
     detected_sec58 = [
-        mtype for mtype, kws in SECTION_58_SIGNATURES if any(kw in low for kw in kws)
+        mtype for mtype, kws in SECTION_58_SIGNATURES if any(kw in low_eff for kw in kws)
     ]
     detected_insts: List[str] = []
     stages: List[str] = []
     for inst_name, kws, stage_name in MORTGAGE_INSTRUMENT_SIGNALS:
-        if any(kw in low for kw in kws):
+        if any(kw in low_eff for kw in kws):
             detected_insts.append(inst_name)
             stages.append(stage_name)
 
@@ -82,7 +95,7 @@ def analyze_mortgage_instrument(pages: List[PageResult], category: str = "") -> 
         detected_sec58
         or detected_insts
         or any(
-            kw in low
+            kw in low_eff
             for kw in (
                 "mortgagor",
                 "mortgagee",
@@ -97,7 +110,7 @@ def analyze_mortgage_instrument(pages: List[PageResult], category: str = "") -> 
     )
 
     if not has_mortgage_context:
-        if any(k in low for k in ("free from all encumbrances", "no bank loans", "ಋಣಭಾರಗಳಿಂದ ಮುಕ್ತ")):
+        if any(k in low for k in ("free from all encumbrances", "no bank loans", "ಋಣಭಾರಗಳಿಂದ ಮುಕ್ತ", "ಋಣಭಾರ ರಹಿತ")):
             return MortgageAnalysis(
                 is_mortgage_related=False,
                 closure_or_release_evidence="Document contains non-encumbrance declaration (not an active mortgage instrument).",
