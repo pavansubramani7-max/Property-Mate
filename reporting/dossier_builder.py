@@ -1183,13 +1183,13 @@ def build_10_section_investigation_report(
         party_roster_rows=party_roster_rows,
         property_identity_profile=base.get("property_identity_profile", []),
         forensic_rows=forensic_rows,
+        cross_findings=base.get("cross_findings", []),
         all_findings=base.get("all_findings", []),
         sec7_enc_rows=sec7_enc_rows,
         khata_rows=base.get("khata_rows", []),
         sec9_conv_rows=sec9_conv_rows,
         docs=docs,
         sec8_rows=sec8_rows,
-        missing_doc_matrix=missing_doc_matrix,
         ex=ex,
         span_yrs=span_yrs,
         min_yr=min_yr,
@@ -1237,7 +1237,7 @@ def build_10_section_investigation_report(
 
 
 def _dedup_finding_rows(all_findings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Return each unique finding at most once with clean Match / Discrepancy / Review / Missing labels."""
+    """Return each unique finding once (skipping missing-doc nagging) with Match / Discrepancy / Review labels."""
     seen = set()
     rows: List[Dict[str, Any]] = []
     for f in all_findings:
@@ -1245,15 +1245,15 @@ def _dedup_finding_rows(all_findings: List[Dict[str, Any]]) -> List[Dict[str, An
         pg = str(f.get("Page", "-"))
         fld = str(f.get("Field", "-"))
         ext = str(f.get("Extracted", "-"))
+        cls_l = str(f.get("Classification", "")).lower()
+        sev_l = str(f.get("Severity", "")).lower()
+        if "missing" in cls_l or "missing" in fld.lower() or "missing" in str(f.get("Finding ID", "")).lower():
+            continue
         sig = (doc_n.lower(), pg, fld.lower(), ext.lower()[:80])
         if sig in seen:
             continue
         seen.add(sig)
-        sev_l = str(f.get("Severity", "")).lower()
-        cls_l = str(f.get("Classification", "")).lower()
-        if "missing" in cls_l or "missing" in fld.lower():
-            status_lbl = "Missing"
-        elif sev_l in {"error", "potential_error", "critical"} or "discrepancy" in cls_l:
+        if sev_l in {"error", "potential_error", "critical"} or "discrepancy" in cls_l:
             status_lbl = "Discrepancy"
         elif sev_l in {"review", "review_required", "high", "moderate"}:
             status_lbl = "Review Required"
@@ -1279,26 +1279,71 @@ def build_optimized_analysis_sections(
     party_roster_rows: List[Dict[str, Any]],
     property_identity_profile: List[Dict[str, Any]],
     forensic_rows: List[Dict[str, Any]],
+    cross_findings: List[Any],
     all_findings: List[Dict[str, Any]],
     sec7_enc_rows: List[Dict[str, Any]],
     khata_rows: List[Dict[str, Any]],
     sec9_conv_rows: List[Dict[str, Any]],
     docs: List[DocumentAnalysisResult],
     sec8_rows: List[Dict[str, Any]],
-    missing_doc_matrix: List[Dict[str, Any]],
     ex: Dict[str, Any],
     span_yrs: Optional[int],
     min_yr: Optional[int],
     max_yr: Optional[int],
 ) -> List[Dict[str, Any]]:
-    """Distill the 15 raw sections into unique, table-driven, non-overlapping sections for display.
+    """Build cross-document comparison and extracted-record sections strictly from uploaded files.
 
-    Drops redundant SEC-01/SEC-04/SEC-05/SEC-06/SEC-13-filler/SEC-15 wrappers already shown in
-    dedicated UI tabs or top banners, merges overlapping sections, and skips empty boilerplate sections.
+    Works strictly on whatever documents the user uploaded with zero missing-document validation.
     """
     opt: List[Dict[str, Any]] = []
 
-    # 1. Ownership, Parties & Chronology (merges SEC-03 + SEC-04 + SEC-06 into one place)
+    # 1. Cross-Document Comparisons & Consistency (SEC-02 + cross-document findings first)
+    cross_tbl: List[Dict[str, Any]] = []
+    for cf in cross_findings or []:
+        st_raw = cf.status.value if hasattr(cf.status, "value") else str(getattr(cf, "status", "review"))
+        st_lbl = "Discrepancy" if st_raw in {"error", "potential_error"} else ("Match" if st_raw == "checked" else "Review Required")
+        vals_map = getattr(cf, "values_by_document", {}) or {}
+        vals_txt = " | ".join(f"{k}: {', '.join(v)}" for k, v in vals_map.items())
+        cross_tbl.append(
+            {
+                "Compared Attribute": getattr(cf, "identifier_type", "Attribute"),
+                "Status": st_lbl,
+                "Values Across Uploaded Documents": vals_txt or "-",
+                "Comparison Finding": getattr(cf, "summary", "-"),
+            }
+        )
+
+    disc_rows = _dedup_finding_rows(all_findings)
+    clean_forensic_tbl = [
+        {
+            "Document": r.get("Document", "-"),
+            "Category": r.get("Detected Category", "-"),
+            "Language": r.get("Language", "-"),
+            "Pages": r.get("Pages", 1),
+            "Reg. No.": r.get("Reg. Number", "-"),
+            "Readability": "Match" if "Clear" in str(r.get("Text Readability", "")) else "Review Required",
+            "SHA-256": r.get("SHA-256 Digest", "-"),
+        }
+        for r in forensic_rows
+    ]
+    consistency_tables = []
+    if cross_tbl:
+        consistency_tables.append({"title": "Cross-Document Comparisons Across Uploaded Files", "rows": cross_tbl})
+    if disc_rows:
+        consistency_tables.append({"title": "Discrepancies & Review Flags (Shown Once)", "rows": disc_rows})
+    consistency_tables.append({"title": "Uploaded Documents Reviewed", "rows": clean_forensic_tbl})
+    opt.append(
+        {
+            "section_number": 1,
+            "source_sections": "SEC-02 + CROSS-DOC",
+            "concept_key": "cross_doc_verification",
+            "title": "Cross-Document Comparisons & Consistency",
+            "summary": f"{len(cross_tbl)} cross-document check(s) and {len(disc_rows)} discrepancy/review finding(s) across {len(clean_forensic_tbl)} uploaded file(s).",
+            "tables": consistency_tables,
+        }
+    )
+
+    # 2. Ownership, Parties & Chronology (merges SEC-03 + SEC-04 + SEC-06 into one place)
     chain_tbl = [
         {
             "Date": ce.registration_date if ce.registration_date != NOT_AVAILABLE else ce.execution_date,
@@ -1327,13 +1372,14 @@ def build_optimized_analysis_sections(
                 "Page(s)": pr.get("Page(s)", "1"),
             }
         )
-    span_txt = f"{span_yrs} yrs ({min_yr}–{max_yr})" if span_yrs is not None else "Below 30-yr Mother Deed span"
+    span_txt = f" ({min_yr}–{max_yr}, {span_yrs} yrs)" if span_yrs is not None else ""
     opt.append(
         {
-            "section_number": 1,
+            "section_number": 2,
             "source_sections": "SEC-03 + SEC-04 + SEC-06",
+            "concept_key": "ownership_history",
             "title": "Ownership Details, Parties & Chronology",
-            "summary": f"{len(chain_tbl)} documented transfer(s) and {len(clean_party_tbl)} unique party role(s) · Root span: {span_txt}.",
+            "summary": f"{len(chain_tbl)} documented transfer(s) and {len(clean_party_tbl)} unique party role(s) extracted{span_txt}.",
             "tables": [
                 {"title": "Chronological Ownership & Transfer Table", "rows": chain_tbl},
                 {"title": "Extracted Parties & Witnesses", "rows": clean_party_tbl},
@@ -1342,64 +1388,31 @@ def build_optimized_analysis_sections(
         }
     )
 
-    # 2. Property Identification, Survey & Boundaries (SEC-10 cleanly consolidated)
+    # 3. Property Identification, Survey & Boundaries (only attributes found in uploaded docs)
     prop_tbl = [
         {
             "Property Attribute": str(r.get("Field", "-")),
             "Extracted Value": str(r.get("Value", NOT_AVAILABLE)),
             "Source": str(r.get("Source", "-")),
-            "Status": (
-                "Missing"
-                if NOT_AVAILABLE.lower() in str(r.get("Value", "")).lower()
-                else ("Review Required" if "review" in str(r.get("Status", "")).lower() else "Match")
-            ),
+            "Status": "Review Required" if "review" in str(r.get("Status", "")).lower() else "Match",
         }
         for r in property_identity_profile
         if str(r.get("Field", "")) != "Property / Workspace ID"
+        and NOT_AVAILABLE.lower() not in str(r.get("Value", "")).lower()
     ]
-    opt.append(
-        {
-            "section_number": 2,
-            "source_sections": "SEC-10",
-            "title": "Property Identification, Survey & Boundaries",
-            "summary": f"Survey: {ex.get('property_identity', '-')} · Extent: {ex.get('property_extent', '-')} · Location: {ex.get('full_location', '-')}.",
-            "tables": [{"title": "Consolidated Property Schedule & Boundaries", "rows": prop_tbl}],
-        }
-    )
+    if prop_tbl:
+        opt.append(
+            {
+                "section_number": 3,
+                "source_sections": "SEC-10",
+                "concept_key": "property_schedule",
+                "title": "Property Identification, Survey & Boundaries",
+                "summary": f"Survey: {ex.get('property_identity', '-')} · Extent: {ex.get('property_extent', '-')} · Location: {ex.get('full_location', '-')}.",
+                "tables": [{"title": "Consolidated Property Schedule & Boundaries", "rows": prop_tbl}],
+            }
+        )
 
-    # 3. Document Consistency & Discrepancies (SEC-02 + active unique findings from all_findings / SEC-13)
-    disc_rows = _dedup_finding_rows(all_findings)
-    clean_forensic_tbl = [
-        {
-            "Document": r.get("Document", "-"),
-            "Category": r.get("Detected Category", "-"),
-            "Language": r.get("Language", "-"),
-            "Pages": r.get("Pages", 1),
-            "Reg. No.": r.get("Reg. Number", "-"),
-            "Readability": "Match" if "Clear" in str(r.get("Text Readability", "")) else "Review Required",
-            "SHA-256": r.get("SHA-256 Digest", "-"),
-        }
-        for r in forensic_rows
-    ]
-    consistency_tables = []
-    if disc_rows:
-        consistency_tables.append({"title": "Discrepancies & Review Flags (Shown Once)", "rows": disc_rows})
-    consistency_tables.append({"title": "Uploaded Document Consistency Check", "rows": clean_forensic_tbl})
-    opt.append(
-        {
-            "section_number": 3,
-            "source_sections": "SEC-02 + SEC-13",
-            "title": "Document Consistency & Discrepancies",
-            "summary": (
-                f"{len(disc_rows)} unique discrepancy / review flag(s) across {len(clean_forensic_tbl)} document(s)."
-                if disc_rows
-                else f"All {len(clean_forensic_tbl)} document(s) passed internal consistency screening with zero discrepancy flags."
-            ),
-            "tables": consistency_tables,
-        }
-    )
-
-    # 4. Encumbrances & Sec. 58 Mortgages (SEC-07 — included whenever financial/EC/mortgage entries exist)
+    # 4. Encumbrances & Sec. 58 Mortgages (only when relevant entries exist)
     if sec7_enc_rows:
         enc_tbl = []
         for r in sec7_enc_rows:
@@ -1407,21 +1420,22 @@ def build_optimized_analysis_sections(
             txt_blob = " ".join(str(v) for v in row_copy.values()).lower()
             row_copy["Status"] = (
                 "Discrepancy"
-                if any(k in txt_blob for k in ("missing", "active", "unreleased", "charge"))
-                else "Review Required" if "verify" in txt_blob else "Match"
+                if any(k in txt_blob for k in ("active", "unreleased", "charge"))
+                else "Match"
             )
             enc_tbl.append(row_copy)
         opt.append(
             {
                 "section_number": 4,
                 "source_sections": "SEC-07",
+                "concept_key": "clause_matching",
                 "title": "Encumbrance Certificate & Mortgage Checks",
-                "summary": str(ex.get("encumbrance_status", "Encumbrance verification recommended.")),
+                "summary": str(ex.get("encumbrance_status", "Extracted financial/encumbrance references.")),
                 "tables": [{"title": "EC & Section 58 Mortgage Findings", "rows": enc_tbl}],
             }
         )
 
-    # 5. Khata, Land Conversion & Revenue Records (merges SEC-08 + SEC-09, skips duplicate/empty rows)
+    # 5. Khata, Land Conversion & Revenue Records (strictly uploaded records only — zero "Not Uploaded" filler)
     rev_tbl: List[Dict[str, Any]] = []
     seen_rev = set()
     for kr in khata_rows:
@@ -1437,16 +1451,15 @@ def build_optimized_analysis_sections(
                 "Record Type": f"Municipal Khata ({ktype})",
                 "Source Document": kdoc,
                 "Identifier / Details": kno if kno != NOT_AVAILABLE else str(kr.get("Explanation", "-"))[:140],
-                "Status": "Review Required" if "B-KHATA" in ktype.upper() else ("Match" if kno != NOT_AVAILABLE else "Missing"),
+                "Status": "Review Required" if "B-KHATA" in ktype.upper() else "Match",
             }
         )
     for cr in sec9_conv_rows:
         src_r = str(cr.get("Source Record", "-"))
+        if src_r == "Not Uploaded":
+            continue
         dtype = str(cr.get("Document Type", "-"))
         ref = str(cr.get("DC Conversion Order / Ref", "-"))
-        if src_r == "Not Uploaded" and rev_tbl:
-            # Avoid noisy duplicate placeholder if real Khata/conversion records exist; missing docs are in Section 7
-            continue
         sig = ("conv", src_r, dtype)
         if sig in seen_rev:
             continue
@@ -1456,7 +1469,7 @@ def build_optimized_analysis_sections(
                 "Record Type": dtype,
                 "Source Document": src_r,
                 "Identifier / Details": ref,
-                "Status": "Missing" if src_r == "Not Uploaded" else ("Match" if "verify" not in ref.lower() else "Review Required"),
+                "Status": "Match",
             }
         )
     if rev_tbl:
@@ -1464,13 +1477,14 @@ def build_optimized_analysis_sections(
             {
                 "section_number": 5,
                 "source_sections": "SEC-08 + SEC-09",
+                "concept_key": "khata_lookup",
                 "title": "Khata, Land Conversion & Revenue Records",
-                "summary": f"{len(rev_tbl)} revenue / municipal assessment record(s) reviewed (note: Khata is a tax extract, not proof of title).",
+                "summary": f"{len(rev_tbl)} uploaded revenue / municipal record(s) extracted.",
                 "tables": [{"title": "Consolidated Revenue, Khata & Conversion Register", "rows": rev_tbl}],
             }
         )
 
-    # 6. Relevant Legal Observations & Litigation (merges real clauses from SEC-11 + real disputes from SEC-12; omitted if empty!)
+    # 6. Legal Observations & Dispute Notices (omitted cleanly if none detected)
     real_clauses = []
     seen_cls = set()
     for d in docs:
@@ -1502,33 +1516,14 @@ def build_optimized_analysis_sections(
             {
                 "section_number": 6,
                 "source_sections": "SEC-11 + SEC-12",
+                "concept_key": "clause_matching",
                 "title": "Legal Observations & Dispute Notices",
-                "summary": f"{len(legal_obs_rows)} extracted legal clause / dispute reference(s) requiring review.",
+                "summary": f"{len(legal_obs_rows)} extracted legal clause / dispute reference(s) in uploaded files.",
                 "tables": [{"title": "Contractual Clauses & Dispute References", "rows": legal_obs_rows}],
             }
         )
 
-    # 7. Missing Information & Verification Requirements (SEC-14 cleanly focused)
-    if missing_doc_matrix:
-        miss_tbl = [
-            {
-                "Document / Record Required": str(r.get("Document Recommended", r.get("Required Document", "-"))),
-                "Why Needed": str(r.get("Why It Matters", r.get("Reason / Legal Importance", "Required to complete chain verification"))),
-                "Status": "Missing",
-            }
-            for r in missing_doc_matrix
-        ]
-        opt.append(
-            {
-                "section_number": len(opt) + 1,
-                "source_sections": "SEC-14",
-                "title": "Missing Information & Verification Checklist",
-                "summary": f"{len(miss_tbl)} essential property record(s) absent from the uploaded bundle.",
-                "tables": [{"title": "Missing Records Requiring Collection", "rows": miss_tbl}],
-            }
-        )
-
-    # Ensure sequential 1..N numbering even if optional sections (4/5/6) were skipped
+    # Sequential numbering 1..N (no Missing Information / SEC-14 checklist section)
     for idx_o, s_o in enumerate(opt, start=1):
         s_o["section_number"] = idx_o
 

@@ -130,33 +130,12 @@ sections_10 = dossier.get("sections_15") or dossier.get("sections") or dossier["
 opt_sections = dossier.get("sections_optimized") or sections_10
 evidence_records = dossier["evidence_records"]
 
-# Clean Header Card + Executive Suitability Verdict (Crushed clutter removed)
-outcome_txt = dossier["dossier_outcome"]
-rec_label = suit["recommendation"]
-regime_short = dossier["state_regime"].split("(")[0].strip() or dossier["state_regime"]
-verdict_cls = (
-    "verdict-danger"
-    if rec_label == "DO NOT PROCEED"
-    else ("verdict-ok" if rec_label == "PROCEED" else "verdict-warn")
-)
-st.html(
-    f"""
-    <div class="pm-report-hero {verdict_cls}">
-      <div class="pm-report-meta">
-        <span class="pm-meta-pill"><b>Case:</b> {_html.escape(str(dossier['investigation_id']))}</span>
-        <span class="pm-meta-pill"><b>Type:</b> {_html.escape(str(dossier['property_classification']))}</span>
-        <span class="pm-meta-pill"><b>Regime:</b> {_html.escape(regime_short)}</span>
-        <span class="pm-meta-pill"><b>Evidence:</b> {comp['documents_processed']} File(s) · {comp['pages_analysed']} Page(s) · {comp['events_extracted']} Dated Event(s)</span>
-      </div>
-      <div class="pm-verdict-title">{render_nlp_tooltip_html("suitability_scoring", heading_html=f"<span>{_html.escape(rec_label)}</span>")}</div>
-      <p class="pm-verdict-summary">{_html.escape(str(suit['score_calculation_explanation']))}</p>
-    </div>
-    """
-)
-
-# 4-Card High-Visibility Property & Parties Snapshot Grid (Predicts Buyer, Seller, Survey, Value & Flags clearly)
-all_errs = dossier.get("all_findings") or []
-miss_list = dossier.get("missing_records") or []
+# 4-Card High-Visibility Property & Parties Snapshot Grid (Strict Uploaded Document Facts & Cross-Checks)
+all_errs = [
+    f for f in (dossier.get("all_findings") or [])
+    if "missing" not in str(f.get("Field", "")).lower() and "missing" not in str(f.get("Classification", "")).lower()
+]
+cross_list = dossier.get("cross_findings") or []
 _snap_lang = st.session_state.get("pm_preferred_language", "English")
 def _snap_tr(v: object) -> str:
     txt = str(v or "")
@@ -165,12 +144,12 @@ def _snap_tr(v: object) -> str:
     tr_v = translate_for_ui(txt, _snap_lang, translate_everything=True, use_neural=True)
     return normalize_digits(tr_v) if _snap_lang == "English" else tr_v
 
-buyer_disp = _snap_tr(ex.get("current_buyer") or ex.get("owners_buyers") or "Not stated in supplied records")
-seller_disp = _snap_tr(ex.get("current_seller") or ex.get("sellers_previous") or "Not stated in supplied records")
+buyer_disp = _snap_tr(ex.get("current_buyer") or ex.get("owners_buyers") or "Not stated in uploaded records")
+seller_disp = _snap_tr(ex.get("current_seller") or ex.get("sellers_previous") or "Not stated in uploaded records")
 raw_seller_sub = (
     ex["sellers_previous"]
     if ex.get("sellers_previous") and ex["sellers_previous"] != (ex.get("current_seller") or "") and "Previous owner" in ex["sellers_previous"]
-    else f"Files analysed: {comp['documents_processed']} · Span: {dossier.get('root_span_years') or '<30'} yrs"
+    else f"Uploaded files: {comp['documents_processed']} · Pages: {comp['pages_analysed']}"
 )
 seller_sub = _snap_tr(raw_seller_sub)
 prop_id_disp = _snap_tr(ex.get("property_identity", "-"))
@@ -196,9 +175,9 @@ st.html(
         <div class="pm-snap-sub"><b>Extent:</b> {_html.escape(prop_ext)} · <b>Loc:</b> {_html.escape(prop_loc[:96])}</div>
       </div>
       <div class="pm-snap-card accent-status">
-        <div class="pm-snap-kicker">Value, Errors &amp; Pending</div>
+        <div class="pm-snap-kicker">Value &amp; Cross-Comparisons</div>
         <div class="pm-snap-value">{_html.escape(cons_disp)}</div>
-        <div class="pm-snap-sub"><b>{len(all_errs)}</b> Flag(s) · <b>{len(miss_list)}</b> Pending Doc(s)</div>
+        <div class="pm-snap-sub"><b>{len(cross_list)}</b> Cross-Check(s) · <b>{len(all_errs)}</b> Flag(s)</div>
       </div>
     </div>
     """
@@ -297,7 +276,15 @@ with tab_dossier:
                 else sec["summary"]
             )
             with st.expander(sec_title_ui, expanded=is_open):
-                if sec_sum_ui:
+                concept_k = str(sec.get("concept_key") or "")
+                if concept_k:
+                    st.html(
+                        render_nlp_tooltip_html(
+                            concept_k,
+                            heading_html=f"<span style='font-size:0.95rem;color:#2F4A63;'>{_html.escape(sec_sum_ui or sec_title_ui)}</span>",
+                        )
+                    )
+                elif sec_sum_ui:
                     st.caption(sec_sum_ui)
                 tl_f = dossier.get("timeline_forensics") or {}
                 if sec.get("show_chain_svg") and tl_f.get("chain_svg"):

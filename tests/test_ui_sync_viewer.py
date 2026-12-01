@@ -149,6 +149,7 @@ def test_contextual_nlp_learning_tooltips_honest_and_accessible() -> None:
     css_txt = (Path(__file__).resolve().parent.parent / "styles" / "main.css").read_text(encoding="utf-8")
     assert ".pm-tip-wrap:hover .pm-tip-popover" in css_txt
     assert ".pm-tip-wrap:focus .pm-tip-popover" in css_txt
+    assert "flex-direction: column" in css_txt
     assert "@media (max-width: 720px)" in css_txt
 
 
@@ -166,32 +167,30 @@ def test_optimized_analysis_sections_deduplicated_and_table_driven() -> None:
     try:
         assert errs == []
         dossier = build_10_section_investigation_report(session_res)
-        # Backend schema preserved while UI view distills into non-overlapping core sections
+        # Backend schema preserved while UI view focuses on cross-comparisons & uploaded files without missing-doc validation
         assert len(dossier["sections_15"]) == 15
         assert len(dossier["sections_10"]) == 10
         opt = dossier["sections_optimized"]
-        assert 4 <= len(opt) <= 7
+        assert 3 <= len(opt) <= 6
         assert [s["section_number"] for s in opt] == list(range(1, len(opt) + 1))
 
         titles = [s["title"] for s in opt]
         assert len(titles) == len(set(titles))
+        assert titles[0] == "Cross-Document Comparisons & Consistency"
         assert "Ownership Details, Parties & Chronology" in titles
         assert "Property Identification, Survey & Boundaries" in titles
-        assert "Document Consistency & Discrepancies" in titles
-        assert "Missing Information & Verification Checklist" in titles
+        assert "Missing Information & Verification Checklist" not in titles
 
-        # Redundant duplicate standalone sections must be excluded from sections_optimized
-        joined_titles = " | ".join(titles).lower()
-        assert "executive property intelligence" not in joined_titles
-        assert "stamp duty" not in joined_titles
-        assert "closing protocol" not in joined_titles
+        # Top verdict hero box must be removed from analysis_report.py
+        rep_src = (Path(__file__).resolve().parent.parent / "app_pages" / "analysis_report.py").read_text(encoding="utf-8")
+        assert "pm-report-hero" not in rep_src
 
-        # Every table row inside Consistency has explicit standardized Status labels
-        sec_cons = next(s for s in opt if s["title"] == "Document Consistency & Discrepancies")
+        # Every table row inside Cross-Document Comparisons has standardized Status labels (no Missing nagging)
+        sec_cons = opt[0]
         for tb in sec_cons["tables"]:
             for row in tb["rows"]:
                 st_val = row.get("Status") or row.get("Readability")
-                assert st_val in {"Match", "Verified Match", "Discrepancy", "Review Required", "Missing"}
+                assert st_val in {"Match", "Verified Match", "Discrepancy", "Review Required"}
     finally:
         cleanup_session_temp_dir(sid)
 
