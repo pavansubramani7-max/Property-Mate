@@ -21,50 +21,53 @@ class UserRepository:
     def __init__(self, db_path: Path | None = None) -> None:
         self.db_path = db_path
 
-    def get_user_auth(self, username: str) -> Optional[Tuple[UserRecord, str]]:
+    def _row_to_user(self, row) -> UserRecord:
+        return UserRecord(
+            id=row["id"],
+            username=row["username"],
+            full_name=row["full_name"],
+            email=(row["email"] if "email" in row.keys() else "") or "",
+            role=UserRole(row["role"]),
+            organisation=row["organisation"] or "Personal",
+            is_active=bool(row["is_active"]),
+            created_at=row["created_at"],
+        )
+
+    def get_user_auth(self, identifier: str) -> Optional[Tuple[UserRecord, str]]:
+        """Look up user by exact or case-insensitive username OR email."""
+        ident = (identifier or "").strip()
+        if not ident:
+            return None
         conn = get_connection(self.db_path)
         try:
             row = conn.execute(
                 """
-                SELECT id, username, full_name, password_hash, role, organisation, is_active, created_at
+                SELECT id, username, full_name, email, password_hash, role, organisation, is_active, created_at
                 FROM users
-                WHERE username = ?
+                WHERE LOWER(TRIM(username)) = LOWER(?)
+                   OR (email != '' AND LOWER(TRIM(email)) = LOWER(?))
+                ORDER BY CASE WHEN LOWER(TRIM(username)) = LOWER(?) THEN 0 ELSE 1 END, id ASC
+                LIMIT 1
                 """,
-                (username.strip(),),
+                (ident, ident, ident),
             ).fetchone()
             if not row:
                 return None
-            user = UserRecord(
-                id=row["id"],
-                username=row["username"],
-                full_name=row["full_name"],
-                role=UserRole(row["role"]),
-                organisation=row["organisation"] or "Personal",
-                is_active=bool(row["is_active"]),
-                created_at=row["created_at"],
-            )
-            return user, row["password_hash"]
+            return self._row_to_user(row), row["password_hash"]
         finally:
             conn.close()
+
+    def get_user(self, identifier: str) -> Optional[UserRecord]:
+        found = self.get_user_auth(identifier)
+        return found[0] if found else None
 
     def list_users(self) -> List[UserRecord]:
         conn = get_connection(self.db_path)
         try:
             rows = conn.execute(
-                "SELECT id, username, full_name, role, organisation, is_active, created_at FROM users ORDER BY id ASC"
+                "SELECT id, username, full_name, email, role, organisation, is_active, created_at FROM users ORDER BY id ASC"
             ).fetchall()
-            return [
-                UserRecord(
-                    id=r["id"],
-                    username=r["username"],
-                    full_name=r["full_name"],
-                    role=UserRole(r["role"]),
-                    organisation=r["organisation"] or "Personal",
-                    is_active=bool(r["is_active"]),
-                    created_at=r["created_at"],
-                )
-                for r in rows
-            ]
+            return [self._row_to_user(r) for r in rows]
         finally:
             conn.close()
 
@@ -76,17 +79,22 @@ class UserRepository:
         role: UserRole = UserRole.CUSTOMER,
         organisation: str = "Personal",
         is_active: bool = True,
+        email: str = "",
     ) -> UserRecord:
         conn = get_connection(self.db_path)
         now = _utc_now()
+        uname_clean = username.strip()
+        email_clean = (email or "").strip().lower()
+        if not email_clean and "@" in uname_clean:
+            email_clean = uname_clean.lower()
         try:
             cur = conn.cursor()
             cur.execute(
                 """
-                INSERT INTO users (username, full_name, password_hash, role, organisation, is_active, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO users (username, full_name, email, password_hash, role, organisation, is_active, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (username.strip(), full_name.strip(), password_hash, role.value, organisation.strip() or "Personal", 1 if is_active else 0, now),
+                (uname_clean, full_name.strip(), email_clean, password_hash, role.value, organisation.strip() or "Personal", 1 if is_active else 0, now),
             )
             user_id = cur.lastrowid
             if role in {UserRole.ADMIN, UserRole.PLATFORM_ADMIN, UserRole.ENTERPRISE_ADMIN}:
@@ -97,8 +105,9 @@ class UserRepository:
             conn.commit()
             return UserRecord(
                 id=int(user_id),
-                username=username.strip(),
+                username=uname_clean,
                 full_name=full_name.strip(),
+                email=email_clean,
                 role=role,
                 organisation=organisation.strip() or "Personal",
                 is_active=is_active,
@@ -108,22 +117,24 @@ class UserRepository:
             conn.close()
 
     def set_user_active(self, username: str, is_active: bool) -> None:
+        ident = (username or "").strip()
         conn = get_connection(self.db_path)
         try:
             conn.execute(
-                "UPDATE users SET is_active = ? WHERE username = ?",
-                (1 if is_active else 0, username),
+                "UPDATE users SET is_active = ? WHERE LOWER(TRIM(username)) = LOWER(?) OR (email != '' AND LOWER(TRIM(email)) = LOWER(?))",
+                (1 if is_active else 0, ident, ident),
             )
             conn.commit()
         finally:
             conn.close()
 
     def update_password_hash(self, username: str, password_hash: str) -> None:
+        ident = (username or "").strip()
         conn = get_connection(self.db_path)
         try:
             conn.execute(
-                "UPDATE users SET password_hash = ? WHERE username = ?",
-                (password_hash, username.strip()),
+                "UPDATE users SET password_hash = ? WHERE LOWER(TRIM(username)) = LOWER(?) OR (email != '' AND LOWER(TRIM(email)) = LOWER(?))",
+                (password_hash, ident, ident),
             )
             conn.commit()
         finally:

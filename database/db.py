@@ -46,6 +46,7 @@ def init_db(
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 username TEXT UNIQUE NOT NULL,
                 full_name TEXT NOT NULL,
+                email TEXT NOT NULL DEFAULT '',
                 password_hash TEXT NOT NULL,
                 role TEXT NOT NULL REFERENCES roles(name),
                 organisation TEXT NOT NULL DEFAULT 'Personal',
@@ -227,10 +228,15 @@ def init_db(
             if col_name not in al_cols:
                 cur.execute(f"ALTER TABLE audit_logs ADD COLUMN {col_name} {col_def}")
 
-        # Backfill organisation column if DB existed from earlier prototype
+        # Backfill organisation & email columns if DB existed from earlier prototype
         cols = {row["name"] for row in cur.execute("PRAGMA table_info(users)").fetchall()}
         if "organisation" not in cols:
             cur.execute("ALTER TABLE users ADD COLUMN organisation TEXT NOT NULL DEFAULT 'Personal'")
+        if "email" not in cols:
+            cur.execute("ALTER TABLE users ADD COLUMN email TEXT NOT NULL DEFAULT ''")
+        cur.execute(
+            "UPDATE users SET email = LOWER(TRIM(username)) WHERE (email IS NULL OR email = '') AND instr(username, '@') > 0"
+        )
 
         lr_cols = {row["name"] for row in cur.execute("PRAGMA table_info(lawyer_reviews)").fetchall()}
         for col_name, col_def in (

@@ -33,6 +33,7 @@ class UserRecord(BaseModel):
     id: int
     username: str
     full_name: str
+    email: str = ""
     role: UserRole
     organisation: str = "Personal"
     is_active: bool = True

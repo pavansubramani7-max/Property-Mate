@@ -126,6 +126,9 @@ class AuthService:
 
         self._failed_attempts.pop(uname_l, None)
         self._locked_until.pop(uname_l, None)
+        if user.email:
+            self._failed_attempts.pop(user.email.strip().lower(), None)
+            self._locked_until.pop(user.email.strip().lower(), None)
         return user, ""
 
     def get_registration_invite_code(self) -> str:
@@ -149,18 +152,45 @@ class AuthService:
         *,
         require_owner_permission: bool = False,
         access_code: str = "",
+        email: str = "",
     ) -> Tuple[Optional[UserRecord], str]:
         cfg = load_config()
         min_len = int(cfg["auth"]["min_password_length"])
-        uname = username.strip()
-        if len(uname) < 3 or not re.match(r"^[A-Za-z0-9_.\-@]+$", uname):
-            return None, "Username must be at least 3 characters (letters, digits, _ . - @)."
+        uname = (username or "").strip()
+        clean_email = (email or "").strip().lower()
+        if not uname and clean_email:
+            uname = clean_email
+        if not clean_email and "@" in uname:
+            clean_email = uname.lower()
+
+        if len(uname) < 3 or not re.match(r"^[A-Za-z0-9_.\-@+]+$", uname):
+            return None, "Username must be at least 3 characters (letters, digits, _ . - @ +)."
+        if clean_email and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", clean_email):
+            return None, "Please enter a valid email address (e.g. name@example.com)."
         if len(password) < min_len:
             return None, f"Password must be at least {min_len} characters."
         if not (re.search(r"[A-Z]", password) and re.search(r"[a-z]", password) and re.search(r"\d", password)):
             return None, "Password must contain at least one uppercase letter, lowercase letter, and number."
-        if self.repo.get_user_auth(uname) is not None:
-            return None, "Username already exists."
+
+        existing = self.repo.get_user_auth(uname)
+        if existing is not None:
+            existing_user, existing_hash = existing
+            if (
+                not require_owner_permission
+                and not existing_user.is_active
+                and verify_password(password, existing_hash)
+            ):
+                self.repo.set_user_active(existing_user.username, True)
+                self._failed_attempts.pop(existing_user.username.lower(), None)
+                self._locked_until.pop(existing_user.username.lower(), None)
+                reactivated = self.repo.get_user(existing_user.username)
+                return reactivated, ""
+            return None, "Username already exists. Switch to Sign in or Reset password."
+
+        if clean_email:
+            existing_by_email = self.repo.get_user_auth(clean_email)
+            if existing_by_email is not None:
+                return None, "An account with this email is already registered. Use Sign in instead."
 
         is_active = True
         status_note = ""
@@ -178,15 +208,21 @@ class AuthService:
             role=role,
             organisation=organisation,
             is_active=is_active,
+            email=clean_email,
         )
+        self._failed_attempts.pop(uname.lower(), None)
+        self._locked_until.pop(uname.lower(), None)
+        if clean_email:
+            self._failed_attempts.pop(clean_email, None)
+            self._locked_until.pop(clean_email, None)
         return user, status_note
 
     def reset_password_verified(self, username: str, full_name: str, new_password: str) -> Tuple[bool, str]:
-        """Verify username + registered full name (rate-limited) before updating Argon2id password hash."""
+        """Verify username/email + registered full name (rate-limited) before updating Argon2id password hash."""
         uname = (username or "").strip()
         fname = (full_name or "").strip()
         if not uname or not fname or not new_password:
-            return False, "Please provide username, registered full name, and a new password."
+            return False, "Please provide username/email, registered full name, and a new password."
         uname_l = uname.lower()
         now = time.time()
         locked_until = self._locked_until.get(uname_l, 0.0)
@@ -208,9 +244,12 @@ class AuthService:
                 self._locked_until[uname_l] = now + self.LOCKOUT_SECONDS
             return False, "Account recovery details could not be verified."
 
-        self.repo.update_password_hash(uname, hash_password(new_password))
+        target_user = found[0]
+        self.repo.update_password_hash(target_user.username, hash_password(new_password))
         self._failed_attempts.pop(uname_l, None)
         self._locked_until.pop(uname_l, None)
+        self._failed_attempts.pop(target_user.username.lower(), None)
+        self._locked_until.pop(target_user.username.lower(), None)
         return True, "Password updated securely with Argon2id. Sign in with your new credentials."
 
     def get_session_timeout_seconds(self) -> int:

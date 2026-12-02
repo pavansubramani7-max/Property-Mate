@@ -55,6 +55,9 @@ if current_user is None:
           [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlockBorderWrapper"]:has([data-baseweb="tab-list"]),
           [data-testid="stMainBlockContainer"] [data-testid="stLayoutWrapper"]:has([data-baseweb="tab-list"]) > div,
           [data-testid="stMainBlockContainer"] [data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] [data-testid="stTabs"]) {
+            position: relative !important;
+            z-index: 10 !important;
+            pointer-events: auto !important;
             background: rgba(255, 255, 255, 0.96) !important;
             backdrop-filter: blur(20px) !important;
             -webkit-backdrop-filter: blur(20px) !important;
@@ -152,7 +155,7 @@ if current_user is None:
 
     with st.container(border=True):
         auth_tab_in, auth_tab_reg, auth_tab_rec = st.tabs(
-            ["Sign in", "Request access", "Reset password"]
+            ["Sign in", "Create account", "Reset password"]
         )
 
         with auth_tab_in:
@@ -163,11 +166,12 @@ if current_user is None:
                     icon=":material/timer_off:",
                 )
 
+            st.caption("Sign in with your registered **username** or **email address**.")
             with st.form("pm_login_form", border=False):
                 username = st.text_input(
-                    "Username",
+                    "Username or Email",
                     key="login_username",
-                    placeholder="Enter username",
+                    placeholder="Enter your username or email",
                     autocomplete="username",
                 )
                 password = st.text_input(
@@ -185,10 +189,11 @@ if current_user is None:
                 )
 
             if submitted:
-                if not username.strip() or not password:
-                    st.error("Please enter both username and password.", icon=":material/error:")
+                ident = (username or "").strip()
+                if not ident or not password:
+                    st.error("Please enter both your username/email and password.", icon=":material/error:")
                 else:
-                    rate_info = auth_service.get_rate_limit_status(username)
+                    rate_info = auth_service.get_rate_limit_status(ident)
                     if int(rate_info["locked_seconds_remaining"]) > 0:
                         rem_s = int(rate_info["locked_seconds_remaining"])
                         st.error(
@@ -197,31 +202,41 @@ if current_user is None:
                             icon=":material/timer:",
                         )
                     else:
+                        login_user = None
+                        login_err = ""
                         with st.status("Validating credentials...", expanded=False) as auth_status:
-                            user, err = auth_service.authenticate(username, password)
-                            if user is not None:
-                                auth_status.update(label="Establishing isolated session...", state="running")
-                                record_login(st.session_state, user)
-                                ws_repo.log_audit(
-                                    user.username,
-                                    user.role.value,
-                                    "USER_LOGIN",
-                                    details=f"fp={st.session_state.pm_session_fingerprint}; mode=upload_to_intelligence",
-                                )
+                            login_user, login_err = auth_service.authenticate(ident, password)
+                            if login_user is not None:
                                 auth_status.update(label="Identity verified.", state="complete")
-                                st.rerun()
                             else:
-                                ws_repo.log_audit(
-                                    username.strip()[:32],
-                                    "anonymous",
-                                    "USER_LOGIN_FAILED",
-                                    details="Authentication rejected or cooldown triggered",
-                                )
                                 auth_status.update(label="Authentication declined", state="error")
-                                st.error(err, title="Authentication Declined", icon=":material/lock:")
+
+                        if login_user is not None:
+                            record_login(st.session_state, login_user)
+                            ws_repo.log_audit(
+                                login_user.username,
+                                login_user.role.value,
+                                "USER_LOGIN",
+                                details=f"fp={st.session_state.pm_session_fingerprint}; mode=upload_to_intelligence",
+                            )
+                            st.rerun()
+                        else:
+                            ws_repo.log_audit(
+                                ident[:32],
+                                "anonymous",
+                                "USER_LOGIN_FAILED",
+                                details="Authentication rejected or cooldown triggered",
+                            )
+                            st.error(login_err, title="Authentication Declined", icon=":material/lock:")
+                            if "invalid" in login_err.lower():
+                                st.info(
+                                    "Tip: Usernames and emails are case-insensitive; passwords are case-sensitive. "
+                                    "If you registered earlier on a cloud session that restarted, re-create your account in **Create account** or use **Quick Sign in as Demo User** below.",
+                                    icon=":material/info:",
+                                )
 
             with st.expander("Quick Demo Accounts & Instant Sign-In", expanded=False):
-                st.caption("Use an instant demo profile or create your own free account in **Request access**.")
+                st.caption("Use an instant demo profile or create your own free account in **Create account**.")
                 st.markdown(
                     "- **Customer:** `demo_user` / `User@PropertyMate1`\n"
                     "- **Lawyer:** `lawyer_demo` / `Lawyer@PropertyMate1`\n"
@@ -235,57 +250,74 @@ if current_user is None:
                         st.rerun()
 
         with auth_tab_reg:
-            st.caption("Create your account for instant workspace access (no approval wait required).")
+            st.caption("Create your account for instant workspace access. You can sign in later using either your **Username** or **Email**.")
             with st.form("pm_register_form", border=False):
                 rg1, rg2 = st.columns(2)
-                reg_user = rg1.text_input("Username or Email", key="reg_username", placeholder="Enter username or email")
-                reg_name = rg2.text_input("Full name", key="reg_fullname", placeholder="Your full name")
+                reg_user = rg1.text_input("Username", key="reg_username", placeholder="Choose username (or email)")
+                reg_email = rg2.text_input("Email address", key="reg_email", placeholder="name@example.com")
                 rg3, rg4 = st.columns(2)
-                reg_org = rg3.text_input("Organisation", value="Personal", key="reg_org")
-                reg_role = rg4.selectbox("Role", ["customer", "lawyer", "consultant", "builder"], key="reg_role")
+                reg_name = rg3.text_input("Full name", key="reg_fullname", placeholder="Your full name")
+                reg_org = rg4.text_input("Organisation", value="Personal", key="reg_org")
                 rg5, rg6 = st.columns(2)
-                reg_code = rg5.text_input(
+                reg_role = rg5.selectbox("Role", ["customer", "lawyer", "consultant", "builder"], key="reg_role")
+                reg_code = rg6.text_input(
                     "Invite Code (optional)",
                     type="password",
                     key="reg_invite_code",
                     placeholder="Optional",
                 )
-                reg_pass = rg6.text_input(
-                    "Password",
+                reg_pass = st.text_input(
+                    "Password (min 8 chars, include uppercase, lowercase & number)",
                     type="password",
                     key="reg_password",
-                    placeholder="8+ chars, Aa1",
+                    placeholder="e.g. MyPass@2026",
                 )
-                if st.form_submit_button("Create Account & Sign In", type="primary", icon=":material/person_add:", width="stretch"):
+                reg_submit = st.form_submit_button("Create Account & Sign In", type="primary", icon=":material/person_add:", width="stretch")
+
+            if reg_submit:
+                reg_u_clean = (reg_user or "").strip()
+                reg_e_clean = (reg_email or "").strip()
+                if not reg_u_clean and not reg_e_clean:
+                    st.error("Please enter a Username or Email address.", icon=":material/error:")
+                else:
                     created, reg_err = auth_service.register_user(
-                        reg_user,
+                        reg_u_clean,
                         reg_name,
                         reg_pass,
                         role=UserRole(reg_role),
                         organisation=reg_org,
                         require_owner_permission=False,
                         access_code=reg_code,
+                        email=reg_e_clean,
                     )
                     if created is not None:
                         ws_repo.log_audit(created.username, created.role.value, "USER_REGISTERED_ACTIVE")
                         record_login(st.session_state, created)
                         st.rerun()
                     else:
-                        st.error(reg_err)
+                        # Seamless UX: if user clicks Create Account again with an existing account's matching password, log them right in
+                        existing_user, _auth_err = auth_service.authenticate(reg_u_clean or reg_e_clean, reg_pass)
+                        if existing_user is not None:
+                            ws_repo.log_audit(existing_user.username, existing_user.role.value, "USER_LOGIN_EXISTING_REG")
+                            record_login(st.session_state, existing_user)
+                            st.rerun()
+                        else:
+                            st.error(reg_err, icon=":material/error:")
 
         with auth_tab_rec:
             with st.form("pm_recovery_form", border=False):
                 rc1, rc2 = st.columns(2)
-                rv_user = rc1.text_input("Username", key="rec_username", placeholder="Your username")
+                rv_user = rc1.text_input("Username or Email", key="rec_username", placeholder="Your username or email")
                 rv_name = rc2.text_input("Registered Full Name", key="rec_fullname", placeholder="Full name")
                 rv_pass = st.text_input("New Password (8+ chars, upper + lower + digit)", type="password", key="rec_password")
-                if st.form_submit_button("Reset Password", type="primary", icon=":material/key:", width="stretch"):
-                    ok_rv, msg_rv = auth_service.reset_password_verified(rv_user, rv_name, rv_pass)
-                    if ok_rv:
-                        ws_repo.log_audit(rv_user.strip()[:32], "anonymous", "PASSWORD_RESET_SUCCESS")
-                        st.success(msg_rv)
-                    else:
-                        st.error(msg_rv)
+                rec_submit = st.form_submit_button("Reset Password", type="primary", icon=":material/key:", width="stretch")
+            if rec_submit:
+                ok_rv, msg_rv = auth_service.reset_password_verified(rv_user, rv_name, rv_pass)
+                if ok_rv:
+                    ws_repo.log_audit(rv_user.strip()[:32], "anonymous", "PASSWORD_RESET_SUCCESS")
+                    st.success(msg_rv)
+                else:
+                    st.error(msg_rv)
 
     st.stop()
 

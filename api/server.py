@@ -141,6 +141,7 @@ class RegisterRequest(BaseModel):
     username: str
     full_name: str
     password: str
+    email: str = ""
     role: str = "customer"
     organisation: str = "Personal"
     access_code: str = ""
@@ -309,6 +310,7 @@ def api_login(req: LoginRequest) -> Dict[str, Any]:
         "user": {
             "username": user.username,
             "full_name": user.full_name,
+            "email": user.email,
             "role": user.role.value,
             "role_label": role_display_name(user.role),
             "organisation": user.organisation,
@@ -331,6 +333,7 @@ def api_register(req: RegisterRequest) -> Dict[str, Any]:
         organisation=req.organisation,
         require_owner_permission=bool(req.require_approval),
         access_code=req.access_code,
+        email=req.email,
     )
     if user is None:
         raise HTTPException(status_code=400, detail=err)

@@ -80,3 +80,57 @@ def test_lawyer_and_admin_rbac_pages() -> None:
     at2.switch_page("app_pages/admin_panel.py").run()
     assert not at2.exception
     assert any("Administration" in t.value for t in at2.title)
+
+
+def test_registration_then_relogin_by_username_and_email_and_reset() -> None:
+    """Ensure registering with username + email supports immediate login, logout, and re-login by either username or email."""
+    import secrets
+
+    suffix = secrets.token_hex(4)
+    uname = f"User_{suffix}"
+    email = f"User.{suffix}@Example.com"
+    pwd1 = "StrongPass#1"
+    pwd2 = "StrongPass#2"
+
+    # 1. Register via Create account tab -> lands directly in Dashboard
+    at = AppTest.from_file(APP_PATH, default_timeout=20).run()
+    assert not at.exception
+    at.text_input(key="reg_username").set_value(uname)
+    at.text_input(key="reg_email").set_value(email)
+    at.text_input(key="reg_fullname").set_value("Test Resident")
+    at.text_input(key="reg_password").set_value(pwd1)
+    at.form("pm_register_form").form_submit_button[0].click().run()
+    assert not at.exception
+    assert any("Dashboard" in t.value for t in at.title)
+
+    # 2. Logout and re-login using lowercase/mixed-case USERNAME with extra whitespace
+    at.button(key="sidebar_logout_btn").click().run()
+    assert not at.exception
+    at.text_input(key="login_username").set_value(f"  {uname.lower()}  ")
+    at.text_input(key="login_password").set_value(pwd1)
+    at.form("pm_login_form").form_submit_button[0].click().run()
+    assert not at.exception
+    assert any("Dashboard" in t.value for t in at.title)
+
+    # 3. Logout and re-login using lowercase EMAIL
+    at.button(key="sidebar_logout_btn").click().run()
+    at.text_input(key="login_username").set_value(email.lower())
+    at.text_input(key="login_password").set_value(pwd1)
+    at.form("pm_login_form").form_submit_button[0].click().run()
+    assert not at.exception
+    assert any("Dashboard" in t.value for t in at.title)
+
+    # 4. Reset password using EMAIL + case-insensitive full name, then login with new password
+    at.button(key="sidebar_logout_btn").click().run()
+    at.text_input(key="rec_username").set_value(email.upper())
+    at.text_input(key="rec_fullname").set_value("test resident")
+    at.text_input(key="rec_password").set_value(pwd2)
+    at.form("pm_recovery_form").form_submit_button[0].click().run()
+    assert not at.exception
+    assert any("updated securely" in s.value.lower() for s in at.success)
+
+    at.text_input(key="login_username").set_value(uname)
+    at.text_input(key="login_password").set_value(pwd2)
+    at.form("pm_login_form").form_submit_button[0].click().run()
+    assert not at.exception
+    assert any("Dashboard" in t.value for t in at.title)
