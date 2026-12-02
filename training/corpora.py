@@ -348,21 +348,53 @@ _LANGUAGE_SEEDS: Dict[str, List[str]] = {
 }
 
 
-def _simulate_ocr_noise(text: str, rng: random.Random) -> str:
-    """Create realistic degraded-scan text augmentations without changing meaning."""
+_INDIC_CHAR_SPLIT_RE = re.compile(r"([\u0900-\u0D7F])(?![\u0900-\u0D7F]{0}(?:[\u093E-\u094D\u0BBE-\u0BCD\u0C3E-\u0C4D\u0CBE-\u0CCD\u0D3E-\u0D4D\u0902\u0903\u0C82\u0C83]))([\u0905-\u0939\u0B85-\u0BB9\u0C05-\u0C39\u0C85-\u0CB9\u0D05-\u0D39])")
+
+
+def _break_indic_spacing(text: str, rng: random.Random, prob: float = 0.35) -> str:
+    """Simulate broken mid-word Indic syllable splits commonly emitted by noisy PDF/Tesseract scans."""
+    out: List[str] = []
+    for tok in text.split():
+        if len(tok) >= 4 and any(0x0900 <= ord(c) <= 0x0D7F for c in tok) and rng.random() < prob:
+            broken = _INDIC_CHAR_SPLIT_RE.sub(lambda m: f"{m.group(1)} {m.group(2)}", tok)
+            out.append(broken)
+        else:
+            out.append(tok)
+    return " ".join(out)
+
+
+def _simulate_ocr_noise(text: str, rng: random.Random, *, level: str = "medium") -> str:
+    """Create realistic mild-to-heavy degraded-scan text augmentations across English & Indic scripts."""
     out = text
-    swaps = [("0", "O"), ("1", "l"), ("I", "1"), ("rn", "m"), (":", " "), (",", " ")]
+    swaps = [
+        ("0", "O"), ("1", "l"), ("I", "1"), ("5", "S"), ("rn", "m"),
+        ("cl", "d"), ("vv", "w"), (":", " "), (",", " "),
+    ]
+    swap_prob = 0.68 if level == "heavy" else 0.45
+    max_repl = 3 if level == "heavy" else 1
     for src, dst in swaps:
-        if src in out and rng.random() < 0.45:
-            out = out.replace(src, dst, 1)
-    # Collapse multiple spaces randomly or drop periods
-    if rng.random() < 0.5:
+        if src in out and rng.random() < swap_prob:
+            out = out.replace(src, dst, max_repl)
+    if level == "heavy":
+        out = _break_indic_spacing(out, rng, prob=0.45)
+        speckles = ["|", "~", "_", "..", "#"]
+        words = out.split()
+        noised_words: List[str] = []
+        for w in words:
+            if len(w) >= 8 and rng.random() < 0.14 and w.isascii():
+                mid = len(w) // 2
+                w = w[:mid] + "-\n" + w[mid:]
+            noised_words.append(w)
+            if rng.random() < 0.08:
+                noised_words.append(rng.choice(speckles))
+        out = " ".join(noised_words)
+    if rng.random() < (0.75 if level == "heavy" else 0.5):
         out = out.replace(".", "")
-    return re.sub(r"\s+", " ", out).strip()
+    return re.sub(r"[ \t]+", " ", out).strip()
 
 
 def build_deed_training_corpus(seed: int = 42) -> Tuple[List[str], List[str]]:
-    """Generate ~650+ balanced multilingual property document training samples across all 28 categories."""
+    """Generate ~1,380+ balanced clean + noisy-OCR multilingual training samples across 28 categories."""
     rng = random.Random(seed)
     texts: List[str] = []
     labels: List[str] = []
@@ -374,6 +406,7 @@ def build_deed_training_corpus(seed: int = 42) -> Tuple[List[str], List[str]]:
         "Property Record Verification Page 1 ",
         "Certified Revenue Department Record ",
         "Urban Municipal Assessment Folio ",
+        "SCAN COPY STAMP PAID FOLIO 19 ",
     ]
     noise_suffixes = [
         " Survey Ref 118/4 Area 2100 Sq Ft District Hassan",
@@ -381,6 +414,7 @@ def build_deed_training_corpus(seed: int = 42) -> Tuple[List[str], List[str]]:
         " East 30ft Road West Site 99 North Park South Plot 14",
         " Verified Taluk Office Entry Ref 2024",
         " Schedule B Measurement 40x60 Feet Clear",
+        " TRUE COPY ATTESTED SCAN PAGE",
         "",
     ]
 
@@ -389,13 +423,22 @@ def build_deed_training_corpus(seed: int = 42) -> Tuple[List[str], List[str]]:
             texts.append(base)
             labels.append(category)
 
-            # Context-rich + realistic OCR-noise augmented samples
-            for idx in range(4):
+            # 6 diverse context + medium/heavy noisy OCR augmented variants per seed
+            for idx in range(6):
                 pref = boilerplate_prefixes[(idx + len(base)) % len(boilerplate_prefixes)]
                 suff = noise_suffixes[(idx + len(category)) % len(noise_suffixes)]
-                variant = f"{pref}{base}{suff}".strip()
+                core = base
+                if idx == 4:
+                    # Partial / cropped scan retaining 65% of words
+                    ws = base.split()
+                    core = " ".join(ws[: max(4, int(len(ws) * 0.68))])
+                elif idx == 5:
+                    core = base.upper() if base.isascii() else base
+                variant = f"{pref}{core}{suff}".strip()
                 if idx in {1, 3}:
-                    variant = _simulate_ocr_noise(variant, rng)
+                    variant = _simulate_ocr_noise(variant, rng, level="medium")
+                elif idx in {2, 4}:
+                    variant = _simulate_ocr_noise(variant, rng, level="heavy")
                 texts.append(variant)
                 labels.append(category)
 
@@ -403,7 +446,7 @@ def build_deed_training_corpus(seed: int = 42) -> Tuple[List[str], List[str]]:
 
 
 def build_language_training_corpus(seed: int = 42) -> Tuple[List[str], List[str]]:
-    """Generate ~240 multilingual script & mixed property record samples across all 6 languages."""
+    """Generate ~360+ clean, partial, mixed-header & heavily noisy scan samples across all 6 languages."""
     rng = random.Random(seed)
     texts: List[str] = []
     labels: List[str] = []
@@ -412,19 +455,27 @@ def build_language_training_corpus(seed: int = 42) -> Tuple[List[str], List[str]
         for s in seeds:
             texts.append(s)
             labels.append(lang)
-            # Short partial window (~first 8 words) + noisy digit/punctuation variant
             words = s.split()
             if len(words) >= 6:
                 texts.append(" ".join(words[: max(5, len(words) // 2)]))
                 labels.append(lang)
-            texts.append(_simulate_ocr_noise(s, rng) + " No. 118/2")
+            texts.append(_simulate_ocr_noise(s, rng, level="medium") + " No. 118/2")
             labels.append(lang)
+            texts.append(_simulate_ocr_noise(s, rng, level="heavy") + " | Sy 44/3")
+            labels.append(lang)
+            if lang != "English":
+                # Code-mixed stamp/SRO English header + noisy Indic body (real-world Indian deed scan pattern)
+                texts.append("STAMP DUTY RS 500 DOC NO 912/24 " + _simulate_ocr_noise(s, rng, level="heavy"))
+                labels.append(lang)
+            else:
+                texts.append(_simulate_ocr_noise(s.upper(), rng, level="heavy"))
+                labels.append(lang)
 
     return texts, labels
 
 
 def build_discrepancy_training_corpus(seed: int = 42) -> Tuple[np.ndarray, List[str]]:
-    """Generate 360 calibrated feature samples across all 6 DISCREPANCY_CLASSES.
+    """Generate 720 calibrated feature samples across all 6 DISCREPANCY_CLASSES (including noisy OCR bounds).
 
     Feature order matches `NumpyFeatureSoftmaxClassifier.FEATURE_NAMES`:
       0: fuzzy_ratio (0..1)
@@ -449,18 +500,18 @@ def build_discrepancy_training_corpus(seed: int = 42) -> Tuple[np.ndarray, List[
             rows.append(generator())
             labels.append(cls_name)
 
-    # 1. Verified match: exact match, unit conversion match, or adjacent boundary neighbour survey
+    # 1. Verified match: exact match, unit conversion match, or adjacent boundary neighbour survey (even moderate OCR conf >= 0.72)
     add_samples(
         "Verified match",
-        70,
+        140,
         lambda: [
-            float(rng.uniform(0.95, 1.0)),
-            float(rng.uniform(0.95, 1.0)),
+            float(rng.uniform(0.94, 1.0)),
+            float(rng.uniform(0.94, 1.0)),
             float(rng.choice([1.0, 1.0, 0.0])),
             float(rng.choice([0.0, 0.0, 1.0])),
             1.0 if rng.random() < 0.35 else 0.0,
             1.0 if rng.random() < 0.3 else 0.0,
-            float(rng.uniform(0.82, 1.0)),
+            float(rng.uniform(0.76, 1.0)),
             0.0,
             0.0,
             0.0,
@@ -469,18 +520,18 @@ def build_discrepancy_training_corpus(seed: int = 42) -> Tuple[np.ndarray, List[
         ],
     )
 
-    # 2. Possible match: minor middle-initial / soft transliteration difference, high OCR conf
+    # 2. Possible match: minor middle-initial / soft transliteration / light OCR typo difference
     add_samples(
         "Possible match",
-        60,
+        120,
         lambda: [
             float(rng.uniform(0.84, 0.94)),
-            float(rng.uniform(0.86, 0.96)),
+            float(rng.uniform(0.85, 0.96)),
             0.0,
             0.0,
             0.0,
             0.0,
-            float(rng.uniform(0.80, 0.99)),
+            float(rng.uniform(0.74, 0.99)),
             0.0,
             0.0,
             0.0,
@@ -492,15 +543,15 @@ def build_discrepancy_training_corpus(seed: int = 42) -> Tuple[np.ndarray, List[
     # 3. Discrepancy detected: material survey conflict (non-boundary), name mismatch, or date/area conflict
     add_samples(
         "Discrepancy detected",
-        70,
+        140,
         lambda: [
-            float(rng.uniform(0.45, 0.89)),
-            float(rng.uniform(0.50, 0.90)),
+            float(rng.uniform(0.35, 0.89)),
+            float(rng.uniform(0.42, 0.90)),
             0.0,
             1.0 if rng.random() < 0.45 else 0.0,
-            0.0,  # NOT a boundary neighbour!
             0.0,
-            float(rng.uniform(0.75, 1.0)),
+            0.0,
+            float(rng.uniform(0.70, 1.0)),
             0.0,
             0.0,
             1.0,
@@ -512,15 +563,15 @@ def build_discrepancy_training_corpus(seed: int = 42) -> Tuple[np.ndarray, List[
     # 4. Missing evidence: missing EC/MODT/Release/Parent deed link
     add_samples(
         "Missing evidence",
-        55,
+        110,
         lambda: [
-            float(rng.uniform(0.0, 0.4)),
-            float(rng.uniform(0.0, 0.4)),
+            float(rng.uniform(0.0, 0.42)),
+            float(rng.uniform(0.0, 0.42)),
             0.0,
             0.0,
             0.0,
             0.0,
-            float(rng.uniform(0.75, 1.0)),
+            float(rng.uniform(0.70, 1.0)),
             1.0,
             0.0,
             1.0 if rng.random() < 0.5 else 0.0,
@@ -529,38 +580,38 @@ def build_discrepancy_training_corpus(seed: int = 42) -> Tuple[np.ndarray, List[
         ],
     )
 
-    # 5. Requires human review: ambiguous mid-range similarity or moderate OCR uncertainty
+    # 5. Requires human review: ambiguous mid-range similarity or moderate-to-noisy OCR uncertainty (0.63..0.82)
     add_samples(
         "Requires human review",
-        55,
+        110,
         lambda: [
-            float(rng.uniform(0.70, 0.85)),
-            float(rng.uniform(0.72, 0.86)),
+            float(rng.uniform(0.68, 0.85)),
+            float(rng.uniform(0.70, 0.86)),
             0.0,
             0.0,
             0.0,
             0.0,
-            float(rng.uniform(0.65, 0.82)),
+            float(rng.uniform(0.63, 0.82)),
             0.0,
             0.0,
             0.0,
-            1.0 if rng.random() < 0.5 else 0.0,
+            1.0 if rng.random() < 0.55 else 0.0,
             1.0 if rng.random() < 0.25 else 0.0,
         ],
     )
 
-    # 6. Unreadable or inconclusive: severely degraded OCR confidence (< 0.65)
+    # 6. Unreadable or inconclusive: severely degraded OCR confidence (< 0.62)
     add_samples(
         "Unreadable or inconclusive",
-        50,
+        100,
         lambda: [
-            float(rng.uniform(0.20, 0.78)),
-            float(rng.uniform(0.25, 0.80)),
+            float(rng.uniform(0.15, 0.82)),
+            float(rng.uniform(0.20, 0.84)),
             0.0,
             0.0,
             0.0,
             0.0,
-            float(rng.uniform(0.18, 0.62)),
+            float(rng.uniform(0.12, 0.62)),
             0.0,
             1.0,
             0.0,

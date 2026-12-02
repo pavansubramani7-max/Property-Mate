@@ -8,7 +8,7 @@ from collections import Counter
 from functools import lru_cache
 from typing import Any, Dict, List, Tuple
 
-from nlp.text_cleaner import repair_indic_pdf_spacing
+from nlp.text_cleaner import normalize_ocr_noise, repair_indic_pdf_spacing
 
 CATEGORY_KEYWORD_SIGNALS: Dict[str, List[Tuple[str, float]]] = {
     "Sale Deed": [
@@ -538,8 +538,7 @@ def _get_category_model():
 
 def auto_detect_category(text: str, filename: str = "") -> Dict[str, Any]:
     """Classify any multilingual Indian property document using ML + weighted legal lexicon ensemble."""
-    repaired = repair_indic_pdf_spacing(text or "")
-    clean_text = re.sub(r"\s+", " ", repaired.strip())
+    clean_text = normalize_ocr_noise(text or "")
     lowered = clean_text.lower()
     fname_l = (filename or "").lower()
 

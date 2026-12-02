@@ -265,3 +265,34 @@ def reflow_pdf_paragraphs(text: str) -> str:
     if buf:
         rebuilt.append(buf)
     return "\n".join(rebuilt)
+
+
+_OCR_NOISE_ARTIFACT_RE = re.compile(r"[|~^_`¢§°]+")
+_OCR_MULTI_PUNCT_RE = re.compile(r"(?:\.{4,}|-{3,}|={3,}|_{3,})")
+_OCR_WRAP_HYPHEN_RE = re.compile(r"(?<=[A-Za-z])-\s*\n\s*(?=[A-Za-z])")
+_OCR_DOMAIN_FIXES: Tuple[Tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"\b(?:5|S)a[l1]e\s+(?:0|O|D)ee(?:d|c|l)\b", re.IGNORECASE), "Sale Deed"),
+    (re.compile(r"\b(?:0|O)eed\b", re.IGNORECASE), "Deed"),
+    (re.compile(r"\b(?:5|S)urve(?:y|v)\b", re.IGNORECASE), "Survey"),
+    (re.compile(r"\bSy\.?\s*N[0o]\.?", re.IGNORECASE), "Sy. No."),
+    (re.compile(r"\bKh(?:a|4)t(?:a|4)\b", re.IGNORECASE), "Khata"),
+    (re.compile(r"\bEncumbr[a@]nce\b", re.IGNORECASE), "Encumbrance"),
+    (re.compile(r"\bCert[i1l]f[i1l]cate\b", re.IGNORECASE), "Certificate"),
+    (re.compile(r"\bReg[i1l]str[a@]t[i1l][o0]n\b", re.IGNORECASE), "Registration"),
+    (re.compile(r"\bP[a@]rt[i1l]t[i1l][o0]n\b", re.IGNORECASE), "Partition"),
+    (re.compile(r"\bM[o0]rtg[a@]ge\b", re.IGNORECASE), "Mortgage"),
+    (re.compile(r"\b(?:R5|Rs)\.?\s*(?=[0-9])", re.IGNORECASE), "Rs. "),
+)
+
+
+def normalize_ocr_noise(text: str) -> str:
+    """Repair common scan/OCR noise and Indic spacing for internal ML classification & matching."""
+    if not text:
+        return ""
+    cleaned = repair_indic_pdf_spacing(text)
+    cleaned = _OCR_WRAP_HYPHEN_RE.sub("", cleaned)
+    cleaned = _OCR_MULTI_PUNCT_RE.sub(" ", cleaned)
+    cleaned = _OCR_NOISE_ARTIFACT_RE.sub(" ", cleaned)
+    for pat, repl in _OCR_DOMAIN_FIXES:
+        cleaned = pat.sub(repl, cleaned)
+    return re.sub(r"\s+", " ", cleaned).strip()

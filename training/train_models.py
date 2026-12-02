@@ -72,9 +72,9 @@ def _five_fold_cv_deed(texts: List[str], labels: List[str], seed: int = 42) -> D
         va_y = [labels[i] for i in folds[k]]
 
         clf = NumpyTfidfLinearClassifier(
-            word_ngrams=(1, 2), char_ngrams=(3, 5), use_words=True, use_chars=True, max_features=12000
+            word_ngrams=(1, 2), char_ngrams=(3, 5), use_words=True, use_chars=True, max_features=14000
         )
-        clf.fit(tr_x, tr_y, val_fraction=0.0, epochs=380, lr=0.28, l2=5.0e-5, seed=seed + k)
+        clf.fit(tr_x, tr_y, val_fraction=0.0, epochs=420, lr=0.28, l2=5.0e-5, seed=seed + k)
         for tx, ty in zip(va_x, va_y):
             pred_lbl, _ = clf.predict(tx)
             y_all_true.append(cls_to_idx[ty])
@@ -108,37 +108,37 @@ def train_all_models(
     except Exception:
         eval_texts = []
 
-    # 2. DeedClassifier (28 Indian property document categories x 6 languages)
+    # 2. DeedClassifier (28 Indian property document categories x 6 languages + noisy OCR)
     deed_texts, deed_labels = build_deed_training_corpus(seed=seed)
     deed_leakage = audit_train_eval_leakage(deed_texts, eval_texts)
     deed_clf = NumpyTfidfLinearClassifier(
-        word_ngrams=(1, 2), char_ngrams=(3, 5), use_words=True, use_chars=True, max_features=12000
+        word_ngrams=(1, 2), char_ngrams=(3, 5), use_words=True, use_chars=True, max_features=14000
     )
     deed_metrics = deed_clf.fit(
-        deed_texts, deed_labels, val_fraction=0.18, epochs=420, lr=0.28, l2=5.0e-5, seed=seed
+        deed_texts, deed_labels, val_fraction=0.18, epochs=460, lr=0.28, l2=5.0e-5, seed=seed
     )
     if run_cv:
         deed_metrics["five_fold_cv"] = _five_fold_cv_deed(deed_texts, deed_labels, seed=seed)
     deed_path = out_dir / DEED_WEIGHTS_FILE
     deed_clf.save(deed_path)
 
-    # 3. LanguageDetector (6 Indic & English scripts: char 2-4 grams)
+    # 3. LanguageDetector (6 Indic & English scripts + mixed/noisy scans: char 2-4 grams)
     lang_texts, lang_labels = build_language_training_corpus(seed=seed)
     lang_leakage = audit_train_eval_leakage(lang_texts, eval_texts)
     lang_clf = NumpyTfidfLinearClassifier(
-        word_ngrams=(1, 1), char_ngrams=(2, 4), use_words=False, use_chars=True, max_features=4500
+        word_ngrams=(1, 1), char_ngrams=(2, 4), use_words=False, use_chars=True, max_features=5500
     )
     lang_metrics = lang_clf.fit(
-        lang_texts, lang_labels, val_fraction=0.18, epochs=300, lr=0.24, l2=8.0e-5, seed=seed
+        lang_texts, lang_labels, val_fraction=0.18, epochs=360, lr=0.24, l2=8.0e-5, seed=seed
     )
     lang_path = out_dir / LANG_WEIGHTS_FILE
     lang_clf.save(lang_path)
 
-    # 4. DiscrepancyClassifier (6 DISCREPANCY_CLASSES + Temperature Calibration)
+    # 4. DiscrepancyClassifier (6 DISCREPANCY_CLASSES + noisy boundary coverage + Temperature Calibration)
     disc_X, disc_y = build_discrepancy_training_corpus(seed=seed)
     disc_clf = NumpyFeatureSoftmaxClassifier()
     disc_metrics = disc_clf.fit(
-        disc_X, disc_y, val_fraction=0.20, epochs=1100, lr=0.28, l2=8.0e-5, seed=seed
+        disc_X, disc_y, val_fraction=0.20, epochs=1300, lr=0.28, l2=8.0e-5, seed=seed
     )
     disc_path = out_dir / DISC_WEIGHTS_FILE
     disc_clf.save(disc_path)

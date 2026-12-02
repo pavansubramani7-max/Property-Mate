@@ -288,3 +288,37 @@ class TestTrainModulesImport:
         assert hasattr(corpora, "build_language_training_corpus")
         assert hasattr(corpora, "build_discrepancy_training_corpus")
         assert hasattr(corpora, "audit_train_eval_leakage")
+
+
+def test_noisy_ocr_document_normalization_classification_and_image_enhancement():
+    import numpy as np
+    from database.models import PageResult
+    from nlp.document_classifier import classify_document
+    from nlp.survey_extractor import extract_survey_numbers
+    from nlp.text_cleaner import normalize_ocr_noise
+    from ocr.language_detector import detect_languages
+    from preprocessing.image_enhancement import enhance_for_ocr
+
+    noisy_en = "5a1e 0eed | ~ executed between Vendor Rajesh ___ for Considera-\ntion R5. 65,00,000 Sy. N0. 144/2"
+    cleaned = normalize_ocr_noise(noisy_en)
+    assert "Sale Deed" in cleaned
+    assert "Sy. No. 144/2" in cleaned
+    assert "Consideration" in cleaned
+
+    cat_en, conf_en, _ = classify_document(noisy_en + " purchaser conveyed absolute ownership", filename="scan_noisy.pdf")
+    assert cat_en == "Sale Deed" and conf_en >= 0.6
+
+    noisy_kn = "STAMP COPY | ~ ಶುದ್ಧ ಕ್ರ ಯ ಪ ತ್ರ ಮಾರಾಟ ಗಾರರು ಶ್ರೀ ಕಿರಣ್ ಕುಮಾರ್ ಸರ್ವೆ ನಂ 78/3 ___"
+    cat_kn, conf_kn, _ = classify_document(noisy_kn, filename="doc_scan.pdf")
+    assert cat_kn == "Sale Deed" and conf_kn >= 0.6
+    primary_lang, langs = detect_languages(noisy_kn)
+    assert "Kannada" in primary_lang or "Kannada" in langs
+
+    pg = PageResult(page_number=1, raw_text=noisy_en, width=800, height=1100, extraction_source="tesseract", mean_ocr_confidence=61.0)
+    surveys = extract_survey_numbers([pg])
+    assert any(s.normalized_number == "144/2" for s in surveys)
+
+    # Low-resolution shadowy noisy BGR scan enhances cleanly to >= 1800px grayscale
+    noisy_img = np.full((600, 800, 3), 210, dtype=np.uint8)
+    enhanced = enhance_for_ocr(noisy_img)
+    assert enhanced.ndim == 2 and max(enhanced.shape[:2]) >= 1800

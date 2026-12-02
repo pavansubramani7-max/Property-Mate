@@ -104,11 +104,12 @@ class TesseractOCRAdapter(BaseOCRAdapter):
                 f"Running with: {lang_arg}."
             )
 
+        enhanced_arr = None
         if enable_preprocessing:
             bgr = load_image_bgr(image_path)
             upright = auto_rotate_upright(bgr)
-            enhanced = enhance_for_ocr(upright)
-            ocr_input = Image.fromarray(enhanced)
+            enhanced_arr = enhance_for_ocr(upright)
+            ocr_input = Image.fromarray(enhanced_arr)
             orig_w, orig_h = Image.open(image_path).size
             proc_w, proc_h = ocr_input.size
             scale_x = orig_w / float(proc_w)
@@ -118,44 +119,66 @@ class TesseractOCRAdapter(BaseOCRAdapter):
             scale_x = 1.0
             scale_y = 1.0
 
-        data = pytesseract.image_to_data(
-            ocr_input,
-            lang=lang_arg,
-            output_type=pytesseract.Output.DICT,
-        )
-        tokens: List[WordToken] = []
-        confidences: List[float] = []
-        words_out: List[str] = []
-
-        n_items = len(data.get("text", []))
-        for i in range(n_items):
-            word = str(data["text"][i]).strip()
-            try:
-                conf = float(data["conf"][i])
-            except (TypeError, ValueError):
-                conf = -1.0
-            if not word or conf < 0:
-                continue
-            x = int(round(int(data["left"][i]) * scale_x))
-            y = int(round(int(data["top"][i]) * scale_y))
-            w = max(1, int(round(int(data["width"][i]) * scale_x)))
-            h = max(1, int(round(int(data["height"][i]) * scale_y)))
-            tokens.append(
-                WordToken(
-                    text=word,
-                    page_number=page_number,
-                    bbox=BoundingBox(x=x, y=y, width=w, height=h, page_number=page_number),
-                    confidence=conf,
-                    source="tesseract",
-                )
+        def _run_tesseract(img_pil: Image.Image, psm_cfg: str) -> Tuple[str, List[WordToken], float]:
+            data = pytesseract.image_to_data(
+                img_pil,
+                lang=lang_arg,
+                config=psm_cfg,
+                output_type=pytesseract.Output.DICT,
             )
-            confidences.append(conf)
-            words_out.append(word)
+            toks: List[WordToken] = []
+            confs: List[float] = []
+            w_out: List[str] = []
+            n_items = len(data.get("text", []))
+            for i in range(n_items):
+                word = str(data["text"][i]).strip()
+                try:
+                    conf = float(data["conf"][i])
+                except (TypeError, ValueError):
+                    conf = -1.0
+                if not word or conf < 0:
+                    continue
+                x = int(round(int(data["left"][i]) * scale_x))
+                y = int(round(int(data["top"][i]) * scale_y))
+                w = max(1, int(round(int(data["width"][i]) * scale_x)))
+                h = max(1, int(round(int(data["height"][i]) * scale_y)))
+                toks.append(
+                    WordToken(
+                        text=word,
+                        page_number=page_number,
+                        bbox=BoundingBox(x=x, y=y, width=w, height=h, page_number=page_number),
+                        confidence=conf,
+                        source="tesseract",
+                    )
+                )
+                confs.append(conf)
+                w_out.append(word)
+            m_conf = round(sum(confs) / len(confs), 2) if confs else 0.0
+            f_txt = pytesseract.image_to_string(img_pil, lang=lang_arg, config=psm_cfg)
+            if not f_txt.strip() and w_out:
+                f_txt = " ".join(w_out)
+            return f_txt, toks, m_conf
 
-        mean_conf = round(sum(confidences) / len(confidences), 2) if confidences else 0.0
-        full_text = pytesseract.image_to_string(ocr_input, lang=lang_arg)
-        if not full_text.strip() and words_out:
-            full_text = " ".join(words_out)
+        full_text, tokens, mean_conf = _run_tesseract(ocr_input, "--oem 3 --psm 3")
+
+        # Rescue pass for heavy scan noise / low contrast / dense tabular layouts
+        if (mean_conf < 68.0 or len(tokens) < 12) and enhanced_arr is not None:
+            import cv2
+
+            adapt = cv2.adaptiveThreshold(
+                enhanced_arr,
+                255,
+                cv2.ADAPTIVE_THRESH_GAUSSIAN_C,
+                cv2.THRESH_BINARY,
+                31,
+                12,
+            )
+            txt2, toks2, conf2 = _run_tesseract(Image.fromarray(adapt), "--oem 3 --psm 6")
+            score1 = mean_conf * min(1.0, len(tokens) / 20.0)
+            score2 = conf2 * min(1.0, len(toks2) / 20.0)
+            if score2 > score1 or (len(txt2.strip()) > len(full_text.strip()) * 1.25 and conf2 >= mean_conf - 4.0):
+                full_text, tokens, mean_conf = txt2, toks2, conf2
+
         return full_text, tokens, mean_conf, warning
 
 

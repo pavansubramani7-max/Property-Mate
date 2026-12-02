@@ -27,8 +27,9 @@ def get_image_dimensions(path: Path) -> Tuple[int, int]:
 
 
 def auto_rotate_upright(image_bgr: np.ndarray) -> np.ndarray:
-    """Apply subtle deskew correction for slightly tilted scanned pages."""
+    """Apply noise-resistant deskew correction for tilted scanned pages (up to 16 deg)."""
     gray = cv2.cvtColor(image_bgr, cv2.COLOR_BGR2GRAY)
+    gray = cv2.medianBlur(gray, 3)
     gray = cv2.bitwise_not(gray)
     thresh = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1]
     coords = np.column_stack(np.where(thresh > 0))
@@ -39,8 +40,8 @@ def auto_rotate_upright(image_bgr: np.ndarray) -> np.ndarray:
         angle = -(90 + angle)
     else:
         angle = -angle
-    # Only correct small skew angles (< 12 deg) to avoid false 90-deg flips
-    if abs(angle) < 0.4 or abs(angle) > 12.0:
+    # Only correct small-to-moderate skew angles (0.4..16 deg) to avoid false 90-deg flips
+    if abs(angle) < 0.4 or abs(angle) > 16.0:
         return image_bgr
     h, w = image_bgr.shape[:2]
     center = (w // 2, h // 2)
